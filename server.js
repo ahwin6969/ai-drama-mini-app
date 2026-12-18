@@ -19,7 +19,7 @@ const PAYWAY_CHECKOUT_URL = (
   "https://checkout-sandbox.payway.com.kh/api/payment-gateway/v1/payments/purchase"
 ).trim();
 
-// --- Bakong KHQR Config (រក្សាទុកជាជម្រើសបម្រុង) ---
+// --- Bakong KHQR Config (ជម្រើសបម្រុង) ---
 const BAKONG_API_BASE = (process.env.BAKONG_API_BASE || "https://api-bakong.nbc.gov.kh")
   .trim()
   .replace(/\/+$/, "");
@@ -31,12 +31,11 @@ function normalizeMiniAppUrl(raw) {
   const mdMatch = val.match(/\((https?:\/\/[^)\s]+)\)/i);
   if (mdMatch) val = mdMatch[1];
   val = val.replace(/^["'<\[]+|["'>\]]+$/g, "").trim();
-  return val;
+  return val.replace(/\/+$/, "");
 }
 
 const MINI_APP_URL = normalizeMiniAppUrl(process.env.MINI_APP_URL);
 
-// ប្រើ /var/data បើមានកំណត់ក្នុង DATA_DIR ដើម្បីរក្សាទិន្នន័យកុំឱ្យបាត់ពេល Deploy ថ្មី
 const BASE_DATA_DIR = process.env.DATA_DIR || __dirname;
 const UPLOADS_DIR = path.join(BASE_DATA_DIR, "uploads");
 const POSTERS_DIR = path.join(UPLOADS_DIR, "posters");
@@ -53,24 +52,20 @@ const DEFAULT_LOGO_FILE = path.join(__dirname, "logo.png");
 [BASE_DATA_DIR, UPLOADS_DIR, POSTERS_DIR, RECEIPTS_DIR].forEach((dir) => {
   if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
 });
-if (!fs.existsSync(DATA_FILE)) {
-  fs.writeFileSync(DATA_FILE, JSON.stringify([], null, 2));
+
+function ensureJsonFile(file, fallback) {
+  if (!fs.existsSync(file)) {
+    fs.writeFileSync(file, JSON.stringify(fallback, null, 2));
+  }
 }
-if (!fs.existsSync(WALLETS_FILE)) {
-  fs.writeFileSync(WALLETS_FILE, JSON.stringify({}, null, 2));
-}
-if (!fs.existsSync(PAYMENTS_FILE)) {
-  fs.writeFileSync(PAYMENTS_FILE, JSON.stringify([], null, 2));
-}
-if (!fs.existsSync(PROCESSED_TX_FILE)) {
-  fs.writeFileSync(PROCESSED_TX_FILE, JSON.stringify({}, null, 2));
-}
-if (!fs.existsSync(KHQR_SESSIONS_FILE)) {
-  fs.writeFileSync(KHQR_SESSIONS_FILE, JSON.stringify({}, null, 2));
-}
-if (!fs.existsSync(PAYWAY_ORDERS_FILE)) {
-  fs.writeFileSync(PAYWAY_ORDERS_FILE, JSON.stringify({}, null, 2));
-}
+
+ensureJsonFile(DATA_FILE, []);
+ensureJsonFile(WALLETS_FILE, {});
+ensureJsonFile(PAYMENTS_FILE, []);
+ensureJsonFile(PROCESSED_TX_FILE, {});
+ensureJsonFile(KHQR_SESSIONS_FILE, {});
+ensureJsonFile(PAYWAY_ORDERS_FILE, {});
+
 if (!fs.existsSync(LOGO_FILE) && fs.existsSync(DEFAULT_LOGO_FILE)) {
   try {
     fs.copyFileSync(DEFAULT_LOGO_FILE, LOGO_FILE);
@@ -80,7 +75,6 @@ if (!fs.existsSync(LOGO_FILE) && fs.existsSync(DEFAULT_LOGO_FILE)) {
 const ALLOWED_VIDEO_EXT = [".mp4", ".mov", ".webm", ".mkv"];
 const ALLOWED_IMG_EXT = [".png", ".jpg", ".jpeg", ".webp"];
 
-// Multer storage សម្រាប់វីដេអូ និង Poster
 const mediaStorage = multer.diskStorage({
   destination: (_, file, cb) => {
     cb(null, file.fieldname === "poster" ? POSTERS_DIR : UPLOADS_DIR);
@@ -109,7 +103,6 @@ const uploadMedia = multer({
   },
 });
 
-// Multer storage សម្រាប់ Logo / Profile
 const logoStorage = multer.diskStorage({
   destination: (_, __, cb) => cb(null, BASE_DATA_DIR),
   filename: (_, __, cb) =>
@@ -127,7 +120,6 @@ const uploadLogo = multer({
   },
 });
 
-// Multer storage សម្រាប់ Receipt Fallback
 const uploadReceipt = multer({
   storage: multer.diskStorage({
     destination: (_, __, cb) => cb(null, RECEIPTS_DIR),
@@ -150,14 +142,12 @@ const uploadReceipt = multer({
 app.use(express.json({ limit: "20mb" }));
 app.use(express.urlencoded({ extended: true, limit: "20mb" }));
 
-// បម្រើ logo.png ពី DATA_DIR ជាមុន បើគ្មានទើបយកពី __dirname
 app.get("/logo.png", (_, res) => {
   if (fs.existsSync(LOGO_FILE)) return res.sendFile(LOGO_FILE);
   if (fs.existsSync(DEFAULT_LOGO_FILE)) return res.sendFile(DEFAULT_LOGO_FILE);
   return res.status(404).end();
 });
 
-// បម្រើ KHQR payment image
 app.get("/khqr-payment.png", (_, res) => {
   const inData = path.join(BASE_DATA_DIR, "khqr-payment.png");
   const inRoot = path.join(__dirname, "khqr-payment.png");
@@ -169,11 +159,13 @@ app.get("/khqr-payment.png", (_, res) => {
 app.use(express.static(__dirname, { index: false }));
 app.use("/uploads", express.static(UPLOADS_DIR));
 
-// --- Atomic File Helpers ---
+// --- Safe Atomic File Helpers ---
 const fileQueues = new Map();
 function enqueueFileOp(key, fn) {
   const prev = fileQueues.get(key) || Promise.resolve();
-  const next = prev.then(fn, fn);
+  const next = prev
+    .catch(() => {})
+    .then(async () => fn());
   fileQueues.set(key, next.catch(() => {}));
   return next;
 }
@@ -188,9 +180,22 @@ function readJsonSafe(file, fallback) {
 }
 
 function writeJsonAtomic(file, data) {
-  const tmpFile = `${file}.tmp`;
+  const tmpFile = `${file}.${process.pid}.${Date.now()}.tmp`;
   fs.writeFileSync(tmpFile, JSON.stringify(data, null, 2));
   fs.renameSync(tmpFile, file);
+}
+
+function moveFileSafe(src, dest) {
+  try {
+    fs.renameSync(src, dest);
+  } catch (err) {
+    if (err && err.code === "EXDEV") {
+      fs.copyFileSync(src, dest);
+      fs.unlinkSync(src);
+    } else {
+      throw err;
+    }
+  }
 }
 
 function readDramas() {
@@ -304,7 +309,7 @@ function normalizeStreakForDay(wallet) {
 
 function isPathInside(parent, target) {
   const rel = path.relative(path.resolve(parent), path.resolve(target));
-  return rel && !rel.startsWith("..") && !path.isAbsolute(rel);
+  return Boolean(rel) && !rel.startsWith("..") && !path.isAbsolute(rel);
 }
 
 function removeFileIfExists(relativeUrl) {
@@ -322,15 +327,15 @@ function removeFileIfExists(relativeUrl) {
 }
 
 function getProvidedKey(req) {
-  return req.body?.adminKey || req.headers["x-admin-key"];
+  return req.body?.adminKey || req.headers["x-admin-key"] || req.query?.adminKey;
 }
 
 function checkKey(req, res) {
   const key = String(getProvidedKey(req) || "").trim();
-  const a = Buffer.from(key);
-  const b = Buffer.from(SECRET_KEY);
-  const match = a.length === b.length && crypto.timingSafeEqual(a, b);
-  if (!key || !match) {
+  const a = Buffer.from(key, "utf8");
+  const b = Buffer.from(SECRET_KEY, "utf8");
+  const match = a.length > 0 && a.length === b.length && crypto.timingSafeEqual(a, b);
+  if (!match) {
     res.status(403).json({ ok: false, message: "កូដសម្ងាត់ Admin មិនត្រឹមត្រូវទេ!" });
     return false;
   }
@@ -338,6 +343,9 @@ function checkKey(req, res) {
 }
 
 async function fetchWithTimeout(url, options = {}, timeoutMs = 15000) {
+  if (typeof fetch !== "function") {
+    throw new Error("Global fetch is unavailable; use Node.js 18+");
+  }
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {
@@ -385,15 +393,10 @@ async function syncMenuButton() {
   } catch (_) {}
 }
 
-// --- ABA PayWay Helper ---
 function signPayWayHash(rawString) {
-  return crypto
-    .createHmac("sha512", PAYWAY_API_KEY)
-    .update(rawString)
-    .digest("base64");
+  return crypto.createHmac("sha512", PAYWAY_API_KEY).update(rawString).digest("base64");
 }
 
-// --- Bakong KHQR Verification & Cooldown Cache ---
 const bakongVerifyCache = new Map();
 const BAKONG_VERIFY_COOLDOWN_MS = 15000;
 
@@ -453,7 +456,6 @@ async function reviewPayment(paymentId, decision) {
   return result;
 }
 
-// Health Check (សម្រាប់ Hosting / Render)
 app.get("/health", (_, res) =>
   res.json({
     ok: true,
@@ -465,7 +467,6 @@ app.get("/health", (_, res) =>
   })
 );
 
-// Check-in Status
 app.post("/api/checkin/status", async (req, res) => {
   const userId = resolveWalletUserId(req.body);
   let payload = null;
@@ -488,7 +489,6 @@ app.post("/api/checkin/status", async (req, res) => {
   res.json(payload);
 });
 
-// Check-in Claim
 app.post("/api/checkin/claim", async (req, res) => {
   const userId = resolveWalletUserId(req.body);
   let out = { status: 500, body: { ok: false, message: "មិនអាចរក្សាទុកបានទេ" } };
@@ -536,7 +536,6 @@ app.post("/api/checkin/claim", async (req, res) => {
   res.status(out.status).json(out.body);
 });
 
-// Unlock Episode using Wallet Balance
 app.post("/api/episodes/unlock", async (req, res) => {
   const dramaId = String(req.body?.dramaId || "").trim();
   const epNum = Math.max(1, Number(req.body?.ep) || 1);
@@ -595,7 +594,6 @@ app.post("/api/episodes/unlock", async (req, res) => {
   res.status(out.status).json(out.body);
 });
 
-// Wallet & VIP Summary
 app.post("/api/wallet/summary", (req, res) => {
   const userId = resolveWalletUserId(req.body);
   const wallets = readWallets();
@@ -621,7 +619,6 @@ app.post("/api/wallet/summary", (req, res) => {
   });
 });
 
-// --- ABA PayWay: Create Order ---
 app.post("/api/payments/payway/create", async (req, res) => {
   if (!PAYWAY_MERCHANT_ID || !PAYWAY_API_KEY) {
     return res.status(503).json({
@@ -643,7 +640,6 @@ app.post("/api/payments/payway/create", async (req, res) => {
   const continueSuccessUrl = returnUrl;
   const paymentOption = "abapay_khqr";
 
-  // ផ្ទៀងផ្ទាត់លំដាប់ field សម្រាប់ hash តាម API version ក្នុង PayWay Portal របស់អ្នក
   const rawForHash = `${reqTime}${PAYWAY_MERCHANT_ID}${tranId}${amount}${paymentOption}${returnUrl}${cancelUrl}${continueSuccessUrl}`;
   const hash = signPayWayHash(rawForHash);
 
@@ -679,7 +675,6 @@ app.post("/api/payments/payway/create", async (req, res) => {
   });
 });
 
-// --- ABA PayWay: Pushback / Callback ---
 app.post("/api/payments/payway/callback", async (req, res) => {
   const tranId = String(req.body?.tran_id || "").trim();
   const statusCode = String(req.body?.status ?? req.body?.status_code ?? "").trim();
@@ -687,42 +682,45 @@ app.post("/api/payments/payway/callback", async (req, res) => {
     return res.status(400).json({ status: "error", message: "missing tran_id" });
   }
 
-  const orders = readJsonSafe(PAYWAY_ORDERS_FILE, {});
-  const order = orders[tranId];
-  if (!order) {
-    return res.status(404).json({ status: "error", message: "order not found" });
-  }
-
   const isPaid = ["0", "00", "APPROVED", "PAID"].includes(statusCode.toUpperCase());
   if (!isPaid) {
     return res.json({ status: "ignored" });
   }
 
-  let alreadyProcessed = false;
-  await enqueueFileOp("processed_tx", () => {
-    const txMap = readJsonSafe(PROCESSED_TX_FILE, {});
-    if (txMap[`payway_${tranId}`]) {
-      alreadyProcessed = true;
-      return;
+  let order = null;
+  let shouldCredit = false;
+
+  await enqueueFileOp("payway_orders", async () => {
+    const orders = readJsonSafe(PAYWAY_ORDERS_FILE, {});
+    const found = orders[tranId];
+    if (!found) return;
+    order = found;
+
+    await enqueueFileOp("processed_tx", () => {
+      const txMap = readJsonSafe(PROCESSED_TX_FILE, {});
+      if (txMap[`payway_${tranId}`]) return;
+      txMap[`payway_${tranId}`] = {
+        userId: found.userId,
+        plan: found.plan,
+        at: new Date().toISOString(),
+      };
+      writeJsonAtomic(PROCESSED_TX_FILE, txMap);
+      shouldCredit = true;
+    });
+
+    if (shouldCredit) {
+      orders[tranId].status = "paid";
+      orders[tranId].paidAt = new Date().toISOString();
+      writeJsonAtomic(PAYWAY_ORDERS_FILE, orders);
     }
-    txMap[`payway_${tranId}`] = {
-      userId: order.userId,
-      plan: order.plan,
-      at: new Date().toISOString(),
-    };
-    writeJsonAtomic(PROCESSED_TX_FILE, txMap);
   });
 
-  if (!alreadyProcessed) {
+  if (!order) {
+    return res.status(404).json({ status: "error", message: "order not found" });
+  }
+
+  if (shouldCredit) {
     await creditWalletForPlan(order.userId, order.plan, order.amountUsd);
-    await enqueueFileOp("payway_orders", () => {
-      const map = readJsonSafe(PAYWAY_ORDERS_FILE, {});
-      if (map[tranId]) {
-        map[tranId].status = "paid";
-        map[tranId].paidAt = new Date().toISOString();
-        writeJsonAtomic(PAYWAY_ORDERS_FILE, map);
-      }
-    });
     await sendTelegramMessage(
       ADMIN_CHAT_ID,
       `💳 ABA PayWay Paid\n🧾 Tran: ${tranId}\n👤 ${order.userId}\n📦 ${order.plan} ($${order.amountUsd})`
@@ -732,7 +730,6 @@ app.post("/api/payments/payway/callback", async (req, res) => {
   return res.json({ status: "ok" });
 });
 
-// Bakong KHQR: Create Session (រក្សាទុកជាជម្រើសបម្រុង)
 app.post("/api/payments/bakong/create", async (req, res) => {
   if (!BAKONG_TOKEN || !BAKONG_ACCOUNT_ID) {
     return res.status(503).json({
@@ -770,7 +767,6 @@ app.post("/api/payments/bakong/create", async (req, res) => {
   res.json({ ok: true, md5, amountUsd: eff.amountUsd, expiresAt });
 });
 
-// Bakong KHQR: Verify by MD5 & Auto-Credit (រក្សាទុកជាជម្រើសបម្រុង)
 app.post("/api/payments/bakong/verify", async (req, res) => {
   if (!BAKONG_TOKEN) {
     return res.status(503).json({ ok: false, message: "មិនទាន់មាន BAKONG_TOKEN" });
@@ -848,7 +844,6 @@ app.post("/api/payments/bakong/verify", async (req, res) => {
   return res.json({ ok: true, status: "paid" });
 });
 
-// Fallback: Receipt Upload to Admin
 app.post("/api/payments/receipt", uploadReceipt.single("receipt"), async (req, res) => {
   if (!req.file) {
     return res.status(400).json({ ok: false, message: "សូមភ្ជាប់រូបវិក្កយបត្រ" });
@@ -891,15 +886,12 @@ app.post("/api/payments/receipt", uploadReceipt.single("receipt"), async (req, r
   res.json({ ok: true, paymentId, status: "pending" });
 });
 
-// Admin: List Payments
 app.get("/api/admin/payments", (req, res) => {
-  req.body = req.body || {};
   if (!checkKey(req, res)) return;
   const list = readJsonSafe(PAYMENTS_FILE, []);
   res.json({ ok: true, payments: Array.isArray(list) ? list : [] });
 });
 
-// Admin: Approve / Reject Payment
 app.post("/api/admin/payments/:id/review", async (req, res) => {
   if (!checkKey(req, res)) return;
   const decision = req.body?.decision === "approved" ? "approved" : "rejected";
@@ -908,13 +900,11 @@ app.post("/api/admin/payments/:id/review", async (req, res) => {
   res.json(out);
 });
 
-// 1. ទាញបញ្ជីរឿងទាំងអស់
 app.get("/api/dramas", (_, res) => {
   res.setHeader("Cache-Control", "no-store");
   res.json({ ok: true, dramas: readDramas() });
 });
 
-// 2. Admin Post រឿងថ្មី (គាំទ្រ Poster + ភាគទី 1)
 app.post(
   "/api/admin/upload",
   uploadMedia.fields([
@@ -976,7 +966,6 @@ app.post(
   }
 );
 
-// 3. Admin បន្ថែមភាគថ្មី (Multi-Episode)
 app.post("/api/admin/dramas/:id/episodes", uploadMedia.single("video"), (req, res) => {
   const file = req.file;
   if (!checkKey(req, res)) {
@@ -1018,7 +1007,6 @@ app.post("/api/admin/dramas/:id/episodes", uploadMedia.single("video"), (req, re
   res.json({ ok: true, drama });
 });
 
-// 4. Admin កែតម្រូវចំណងជើង / Move Category / Rating / ភាគ
 app.put("/api/admin/dramas/:id", (req, res) => {
   if (!checkKey(req, res)) return;
   const { title, cat, rating, totalEps } = req.body;
@@ -1037,7 +1025,6 @@ app.put("/api/admin/dramas/:id", (req, res) => {
   res.json({ ok: true, drama: list[idx] });
 });
 
-// 5. Admin លុបរឿងចេញ (លុបទាំង Poster និងវីដេអូគ្រប់ភាគ)
 app.delete("/api/admin/dramas/:id", (req, res) => {
   if (!checkKey(req, res)) return;
   const list = readDramas();
@@ -1055,7 +1042,6 @@ app.delete("/api/admin/dramas/:id", (req, res) => {
   res.json({ ok: true, removed });
 });
 
-// 6. Admin ប្ដូរ Logo / Profile
 app.post("/api/admin/logo", uploadLogo.single("logo"), (req, res) => {
   const uploaded = req.file;
   if (!checkKey(req, res)) {
@@ -1071,7 +1057,7 @@ app.post("/api/admin/logo", uploadLogo.single("logo"), (req, res) => {
   }
 
   try {
-    fs.renameSync(uploaded.path, LOGO_FILE);
+    moveFileSafe(uploaded.path, LOGO_FILE);
   } catch (err) {
     try {
       fs.unlinkSync(uploaded.path);
@@ -1082,7 +1068,6 @@ app.post("/api/admin/logo", uploadLogo.single("logo"), (req, res) => {
   res.json({ ok: true, logoUrl: `/logo.png?t=${Date.now()}` });
 });
 
-// បម្រើ Mini App (index.html) សម្រាប់ root path '/'
 app.get("/", (_, res) => {
   const indexPath = path.join(__dirname, "index.html");
   if (!fs.existsSync(indexPath)) {
@@ -1091,7 +1076,6 @@ app.get("/", (_, res) => {
   return res.sendFile(indexPath);
 });
 
-// Global Error Handler
 app.use((err, req, res, next) => {
   if (err) {
     if (err.code === "LIMIT_FILE_SIZE") {
@@ -1113,7 +1097,6 @@ process.on("uncaughtException", (err) => {
   console.error("Uncaught Exception:", err);
 });
 
-// Telegram Polling សម្រាប់ /start និង callback_query
 let lastUpdateId = 0;
 
 async function clearWebhookOnce() {
@@ -1204,6 +1187,6 @@ app.listen(PORT, async () => {
   await syncMenuButton();
   pollTelegramUpdates();
 });
-```[cite: 2]
+```[cite: 2, 3]
 
-បន្ទាប់ពី upload ទាំង `index.html` និង `server.js` ថ្មីរួច សូមពិនិត្យកំណត់ `PAYWAY_MERCHANT_ID`, `PAYWAY_API_KEY`, និង `PAYWAY_CHECKOUT_URL` នៅលើ Render/Hosting របស់អ្នក ហើយដាក់ **Pushback URL** ក្នុង ABA PayWay Portal ជា `https://YOUR_DOMAIN/api/payments/payway/callback` ។
+បើនៅតែមាន error ពេល start សូមផ្ញើ log/stack trace មួយបន្ទាត់មក ខ្ញុំនឹងចង្អុលចំកន្លែងភ្លាម។
