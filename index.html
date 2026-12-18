@@ -527,6 +527,170 @@
       margin-bottom: 14px;
     }
 
+    /* Wallet UI (matches screenshots) */
+    .wallet-heading { font-size: 22px; font-weight: 700; margin: 2px 0 14px; }
+    .wallet-balance-card {
+      position: relative;
+      overflow: hidden;
+      border-radius: 22px;
+      padding: 20px;
+      background: linear-gradient(135deg, #2d144b 0%, #19132b 58%, #100d1d 100%);
+      border: 1px solid rgba(236, 72, 153, 0.28);
+      margin-bottom: 12px;
+    }
+    .wallet-balance-label { font-size: 12px; color: #c7bede; }
+    .wallet-balance-amount { font-size: 38px; font-weight: 700; line-height: 1.15; margin: 6px 0 10px; color: #fff; }
+    .wallet-balance-user { font-size: 13px; color: #b8aed1; }
+
+    .wallet-vip-card {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 15px 16px;
+      border-radius: 18px;
+      background: linear-gradient(90deg, rgba(64, 42, 18, 0.65), rgba(26, 20, 38, 0.96));
+      border: 1px solid rgba(251, 191, 36, 0.26);
+      margin-bottom: 18px;
+    }
+    .wallet-vip-title { font-size: 15px; font-weight: 700; color: #fde68a; }
+    .wallet-vip-sub { font-size: 11px; color: #d6cbb2; margin-top: 2px; }
+    .btn-vip-gold {
+      border: none;
+      border-radius: 12px;
+      padding: 10px 16px;
+      background: linear-gradient(180deg, #fde047, #f59e0b);
+      color: #1d1200;
+      font-weight: 700;
+      font-size: 13px;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+
+    .wallet-section-title { font-size: 15px; font-weight: 700; margin: 0 0 10px; }
+
+    .promo-banner {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 13px 14px;
+      border-radius: 16px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      margin-bottom: 10px;
+      cursor: pointer;
+    }
+    .promo-banner.active { border-color: rgba(236, 72, 153, 0.55); background: rgba(236, 72, 153, 0.08); }
+    .promo-badge-box {
+      width: 42px;
+      height: 42px;
+      border-radius: 12px;
+      display: grid;
+      place-items: center;
+      font-weight: 700;
+      font-size: 13px;
+      flex-shrink: 0;
+    }
+    .promo-title { font-size: 14px; font-weight: 700; }
+    .promo-sub { font-size: 11px; color: var(--muted); margin-top: 2px; }
+
+    .packs-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 10px;
+      margin-bottom: 18px;
+    }
+    .pack-card {
+      position: relative;
+      text-align: left;
+      padding: 14px;
+      border-radius: 18px;
+      background: var(--surface);
+      border: 1.5px solid var(--border);
+      color: var(--text);
+      cursor: pointer;
+    }
+    .pack-card.selected {
+      border-color: var(--pink);
+      background: radial-gradient(circle at 100% 0%, rgba(236, 72, 153, 0.2), var(--surface) 75%);
+    }
+    .pack-tag {
+      position: absolute;
+      top: 0;
+      right: 0;
+      background: linear-gradient(90deg, var(--pink), var(--purple));
+      color: #fff;
+      font-size: 10px;
+      font-weight: 700;
+      padding: 3px 9px;
+      border-bottom-left-radius: 12px;
+      border-top-right-radius: 16px;
+    }
+    .pack-price { font-size: 24px; font-weight: 700; }
+    .pack-get { font-size: 12px; color: #cfc7e6; margin-top: 4px; }
+    .pack-bonus {
+      display: inline-block;
+      margin-top: 8px;
+      padding: 3px 8px;
+      border-radius: 8px;
+      background: rgba(16, 185, 129, 0.16);
+      color: var(--green);
+      font-size: 11px;
+      font-weight: 700;
+    }
+    .pack-first { font-size: 11px; color: #f472b6; margin-top: 6px; font-weight: 600; }
+
+    .khqr-method {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 14px;
+      border-radius: 18px;
+      background: rgba(236, 72, 153, 0.08);
+      border: 1.5px solid rgba(236, 72, 153, 0.55);
+      margin-bottom: 14px;
+    }
+    .khqr-logo {
+      width: 44px;
+      height: 44px;
+      border-radius: 12px;
+      background: #dc2626;
+      color: #fff;
+      font-weight: 800;
+      font-size: 11px;
+      display: grid;
+      place-items: center;
+      flex-shrink: 0;
+    }
+    .radio-dot {
+      width: 20px;
+      height: 20px;
+      border-radius: 50%;
+      border: 2px solid var(--pink);
+      display: grid;
+      place-items: center;
+    }
+    .radio-dot::after {
+      content: "";
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: var(--pink);
+    }
+    .btn-pay-big {
+      width: 100%;
+      border: none;
+      border-radius: 16px;
+      padding: 15px;
+      font-size: 16px;
+      font-weight: 700;
+      color: #fff;
+      background: linear-gradient(90deg, #ec4899, #8b5cf6);
+      box-shadow: 0 10px 24px rgba(236, 72, 153, 0.25);
+      cursor: pointer;
+      margin-bottom: 20px;
+    }
+
     /* Profile UI */
     .profile-hero {
       background: radial-gradient(circle at 50% 0%, rgba(124, 58, 237, 0.25), rgba(20, 16, 34, 0.96) 72%);
@@ -1147,7 +1311,9 @@
 
       <select id="payPlan" class="search-box" style="margin:12px 0 8px 0;border-radius:12px;padding:10px;">
         <option value="topup_1|$1.00">បញ្ចូលលុយ — $1.00</option>
+        <option value="topup_3|$3.00">បញ្ចូលលុយ — $3.00</option>
         <option value="topup_5|$5.00">បញ្ចូលលុយ — $5.00</option>
+        <option value="topup_10|$10.00">បញ្ចូលលុយ — $10.00</option>
         <option value="vip_7d|$1.00">VIP 7 ថ្ងៃ — $1.00</option>
         <option value="vip_30d|$3.00">VIP 30 ថ្ងៃ — $3.00</option>
       </select>
@@ -1318,6 +1484,15 @@
     const rewardCents = [2, 2, 3, 3, 5, 5, 50];
     const storageKey = `ai_drama_state_v3_${userKey}`;
 
+    const WALLET_PACKS = [
+      { id: "topup_1", price: "$1", amount: "$1.00", get: "ទទួលបាន $2.50", bonus: "បន្ថែម $0.50", first: "+$1 ថែមលើកដំបូង", tag: "" },
+      { id: "topup_3", price: "$3", amount: "$3.00", get: "ទទួលបាន $7.00", bonus: "បន្ថែម $1", first: "+$3 ថែមលើកដំបូង", tag: "" },
+      { id: "topup_5", price: "$5", amount: "$5.00", get: "ទទួលបាន $12.00", bonus: "បន្ថែម $2", first: "+$5 ថែមលើកដំបូង", tag: "ពេញនិយម" },
+      { id: "topup_10", price: "$10", amount: "$10.00", get: "ទទួលបាន $18.00", bonus: "បន្ថែម $3", first: "+$5 ថែមលើកដំបូង", tag: "ពេញនិយម" }
+    ];
+    let selectedPackId = "topup_5";
+    let selectedPromo = "first_100";
+
     function localDayKey() {
       const d = new Date();
       return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
@@ -1463,8 +1638,13 @@
 
     let bakongPollTimer = null;
 
-    function openPayModal() {
+    function openPayModal(plan = null, amount = null) {
       haptic();
+      if (plan && amount) {
+        const sel = document.getElementById("payPlan");
+        const val = `${plan}|${amount}`;
+        if (sel && [...sel.options].some(o => o.value === val)) sel.value = val;
+      }
       document.getElementById("payStatusText").textContent = "ស្កេន QR រួចចុច «ពិនិត្យការទូទាត់» ឬបើក Auto (20s)";
       document.getElementById("payModal").classList.add("open");
     }
@@ -2216,19 +2396,98 @@
         : `<div style="color:var(--muted);font-size:12px;margin-top:8px;">មិនទាន់មានប្រវត្តិប្រតិបត្តិការទេ</div>`;
     }
 
+    function selectWalletPack(id) {
+      haptic();
+      selectedPackId = id;
+      renderWalletView();
+    }
+
+    function selectWalletPromo(p) {
+      haptic();
+      selectedPromo = p;
+      renderWalletView();
+    }
+
     // Tabs
     function renderWalletView() {
-      document.getElementById("profileContainer").innerHTML = "";
-      const panel = document.getElementById("walletPanel");
-      panel.style.display = "block";
-      const vipLabel = state.vipActive && state.vipExpiresAt > Date.now()
-        ? ` • VIP Active (${new Date(state.vipExpiresAt).toLocaleDateString()})`
-        : "";
-      document.getElementById("infoTitle").textContent = state.lang === "en" ? "👛 My Wallet" : "👛 កាបូបលុយរបស់ខ្ញុំ";
-      document.getElementById("infoBody").textContent = state.lang === "en"
-        ? `Current balance: ${formatMoneyFromCents(state.balanceCents)}${vipLabel} • Check in daily for up to $0.50 on Day 7.`
-        : `សមតុល្យបច្ចុប្បន្ន៖ ${formatMoneyFromCents(state.balanceCents)}${vipLabel} • ចុះវត្តមានរៀងរាល់ថ្ងៃដើម្បីទទួលរង្វាន់ដល់ $0.50 នៅថ្ងៃទី 7 ។`;
-      document.getElementById("infoExtra").innerHTML = renderLedgerHTML();
+      const isEn = state.lang === "en";
+      const fullName = user
+        ? `${user.first_name || ""} ${user.last_name || ""}`.trim() || "User"
+        : "Sok Mean";
+      const vipActive = Boolean(state.vipActive && Number(state.vipExpiresAt || 0) > Date.now());
+      const pack = WALLET_PACKS.find(p => p.id === selectedPackId) || WALLET_PACKS[2];
+
+      document.getElementById("walletPanel").style.display = "none";
+      document.getElementById("profileContainer").innerHTML = `
+        <h2 class="wallet-heading">${isEn ? "Wallet" : "កាបូបលុយ"}</h2>
+
+        <div class="wallet-balance-card">
+          <div class="wallet-balance-label">${isEn ? "Wallet Balance" : "សមតុល្យក្នុងកាបូប"}</div>
+          <div class="wallet-balance-amount">${formatMoneyFromCents(state.balanceCents)}</div>
+          <div class="wallet-balance-user">${escapeHtml(fullName)}</div>
+        </div>
+
+        <div class="wallet-vip-card">
+          <div>
+            <div class="wallet-vip-title">👑 ${isEn ? "VIP Member" : "សមាជិក VIP"}</div>
+            <div class="wallet-vip-sub">
+              ${vipActive
+                ? (isEn ? `Active until ${new Date(state.vipExpiresAt).toLocaleDateString()}` : `សកម្មដល់ ${new Date(state.vipExpiresAt).toLocaleDateString()}`)
+                : (isEn ? "Watch all dramas without unlocking" : "មើលគ្រប់រឿងទាំងអស់ដោយមិនចាំបាច់ទិញម្ដងៗ")}
+            </div>
+          </div>
+          <button class="btn-vip-gold" onclick="openPayModal('vip_30d', '$3.00')">${isEn ? "Buy VIP" : "ទិញ VIP"}</button>
+        </div>
+
+        <div class="wallet-section-title">${isEn ? "Select Amount" : "ជ្រើសរើសចំនួនទឹកប្រាក់"}</div>
+
+        <div class="promo-banner ${selectedPromo === "first_100" ? "active" : ""}" onclick="selectWalletPromo('first_100')">
+          <div class="promo-badge-box" style="background:rgba(251,191,36,0.16);color:#fbbf24;">🎁</div>
+          <div>
+            <div class="promo-title">${isEn ? "First Top-up +100% Bonus" : "បញ្ចូលលុយលើកដំបូង ថែម 100%"}</div>
+            <div class="promo-sub">${isEn ? "One time • Up to $5 bonus" : "ម្ដងគត់ • ថែមរហូតដល់ $5"}</div>
+          </div>
+        </div>
+
+        <div class="promo-banner ${selectedPromo === "streak_x2" ? "active" : ""}" onclick="selectWalletPromo('streak_x2')">
+          <div class="promo-badge-box" style="background:rgba(236,72,153,0.18);color:#f472b6;">x2</div>
+          <div>
+            <div class="promo-title">${isEn ? "Top up 5 times, get x2 on 5th" : "ដាក់ប្រាក់គ្រប់ 5 ដង ដងទី 5 ទទួល x2"}</div>
+            <div class="promo-sub">${isEn ? "Up to $5 bonus" : "ដាក់ 5 ដងទៀត ដើម្បីទទួល x2 • ថែមរហូតដល់ $5"}</div>
+          </div>
+        </div>
+
+        <div class="packs-grid">
+          ${WALLET_PACKS.map(p => `
+            <button class="pack-card ${p.id === selectedPackId ? "selected" : ""}" onclick="selectWalletPack('${p.id}')">
+              ${p.tag ? `<span class="pack-tag">${escapeHtml(p.tag)}</span>` : ""}
+              <div class="pack-price">${escapeHtml(p.price)}</div>
+              <div class="pack-get">${escapeHtml(p.get)}</div>
+              <span class="pack-bonus">${escapeHtml(p.bonus)}</span>
+              <div class="pack-first">${escapeHtml(p.first)}</div>
+            </button>
+          `).join("")}
+        </div>
+
+        <div class="wallet-section-title">${isEn ? "Payment Method" : "វិធីបង់ប្រាក់"}</div>
+        <div class="khqr-method">
+          <div style="display:flex;align-items:center;gap:12px;">
+            <div class="khqr-logo">KHQR</div>
+            <div>
+              <div style="font-weight:700;font-size:14px;">KHQR</div>
+              <div style="font-size:11px;color:var(--muted);">ABA, ACLEDA, Wing, Bakong និងធនាគារទាំងអស់</div>
+            </div>
+          </div>
+          <div class="radio-dot"></div>
+        </div>
+
+        <button class="btn-pay-big" onclick="openPayModal('${pack.id}', '${pack.amount}')">
+          ⊞ ${isEn ? "Pay" : "បង់"} ${escapeHtml(pack.amount)}
+        </button>
+
+        <div class="wallet-section-title">${isEn ? "Transaction History" : "ប្រវត្តិប្រតិបត្តិការ"}</div>
+        ${renderLedgerHTML()}
+      `;
     }
 
     function renderProfileView() {
