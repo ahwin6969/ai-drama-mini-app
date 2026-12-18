@@ -11,6 +11,15 @@ const BOT_TOKEN = (process.env.BOT_TOKEN || "").trim();
 const ADMIN_CHAT_ID = (process.env.ADMIN_CHAT_ID || "7649619488").trim();
 const SECRET_KEY = (process.env.ADMIN_KEY || "6236").trim();
 
+// --- ABA PayWay Config ---
+const PAYWAY_MERCHANT_ID = (process.env.PAYWAY_MERCHANT_ID || "").trim();
+const PAYWAY_API_KEY = (process.env.PAYWAY_API_KEY || "").trim();
+const PAYWAY_CHECKOUT_URL = (
+  process.env.PAYWAY_CHECKOUT_URL ||
+  "https://checkout-sandbox.payway.com.kh/api/payment-gateway/v1/payments/purchase"
+).trim();
+
+// --- Bakong KHQR Config (រក្សាទុកជាជម្រើសបម្រុង) ---
 const BAKONG_API_BASE = (process.env.BAKONG_API_BASE || "https://api-bakong.nbc.gov.kh")
   .trim()
   .replace(/\/+$/, "");
@@ -37,6 +46,7 @@ const WALLETS_FILE = path.join(BASE_DATA_DIR, "wallets.json");
 const PAYMENTS_FILE = path.join(BASE_DATA_DIR, "payments.json");
 const PROCESSED_TX_FILE = path.join(BASE_DATA_DIR, "processed_tx.json");
 const KHQR_SESSIONS_FILE = path.join(BASE_DATA_DIR, "khqr_sessions.json");
+const PAYWAY_ORDERS_FILE = path.join(BASE_DATA_DIR, "payway_orders.json");
 const LOGO_FILE = path.join(BASE_DATA_DIR, "logo.png");
 const DEFAULT_LOGO_FILE = path.join(__dirname, "logo.png");
 
@@ -57,6 +67,9 @@ if (!fs.existsSync(PROCESSED_TX_FILE)) {
 }
 if (!fs.existsSync(KHQR_SESSIONS_FILE)) {
   fs.writeFileSync(KHQR_SESSIONS_FILE, JSON.stringify({}, null, 2));
+}
+if (!fs.existsSync(PAYWAY_ORDERS_FILE)) {
+  fs.writeFileSync(PAYWAY_ORDERS_FILE, JSON.stringify({}, null, 2));
 }
 if (!fs.existsSync(LOGO_FILE) && fs.existsSync(DEFAULT_LOGO_FILE)) {
   try {
@@ -96,7 +109,7 @@ const uploadMedia = multer({
   },
 });
 
-// Multer storage សម្រាប់ Logo / Profile (រក្សាជា temp file សិន ទើប rename បន្ទាប់ពីឆែក key)
+// Multer storage សម្រាប់ Logo / Profile
 const logoStorage = multer.diskStorage({
   destination: (_, __, cb) => cb(null, BASE_DATA_DIR),
   filename: (_, __, cb) =>
@@ -268,8 +281,11 @@ function isUserVipActive(wallet) {
 }
 
 function parsePlanEffect(plan) {
-  if (plan === "vip_7d") return { type: "vip", days: 7, creditCents: 0, amountUsd: 1 };
-  if (plan === "vip_30d") return { type: "vip", days: 30, creditCents: 0, amountUsd: 3 };
+  if (plan === "vip_7d") return { type: "vip", days: 7, creditCents: 0, amountUsd: 2.99 };
+  if (plan === "vip_14d") return { type: "vip", days: 14, creditCents: 0, amountUsd: 5.99 };
+  if (plan === "vip_30d") return { type: "vip", days: 30, creditCents: 0, amountUsd: 9.99 };
+  if (plan === "vip_120d") return { type: "vip", days: 120, creditCents: 0, amountUsd: 25.99 };
+  if (plan === "vip_lifetime") return { type: "vip", days: 36500, creditCents: 0, amountUsd: 99.99 };
   if (plan === "topup_10") return { type: "wallet", days: 0, creditCents: 1000, amountUsd: 10 };
   if (plan === "topup_5") return { type: "wallet", days: 0, creditCents: 500, amountUsd: 5 };
   if (plan === "topup_3") return { type: "wallet", days: 0, creditCents: 300, amountUsd: 3 };
@@ -310,8 +326,11 @@ function getProvidedKey(req) {
 }
 
 function checkKey(req, res) {
-  const key = getProvidedKey(req);
-  if (!key || String(key).trim() !== SECRET_KEY) {
+  const key = String(getProvidedKey(req) || "").trim();
+  const a = Buffer.from(key);
+  const b = Buffer.from(SECRET_KEY);
+  const match = a.length === b.length && crypto.timingSafeEqual(a, b);
+  if (!key || !match) {
     res.status(403).json({ ok: false, message: "កូដសម្ងាត់ Admin មិនត្រឹមត្រូវទេ!" });
     return false;
   }
@@ -366,6 +385,14 @@ async function syncMenuButton() {
   } catch (_) {}
 }
 
+// --- ABA PayWay Helper ---
+function signPayWayHash(rawString) {
+  return crypto
+    .createHmac("sha512", PAYWAY_API_KEY)
+    .update(rawString)
+    .digest("base64");
+}
+
 // --- Bakong KHQR Verification & Cooldown Cache ---
 const bakongVerifyCache = new Map();
 const BAKONG_VERIFY_COOLDOWN_MS = 15000;
@@ -385,7 +412,8 @@ async function bakongCheckByMd5(md5) {
 
 async function creditWalletForPlan(userId, plan, fallbackAmountUsd = 0) {
   const eff = parsePlanEffect(plan);
-  const creditCents = eff.creditCents > 0 ? eff.creditCents : Math.round(Number(fallbackAmountUsd || 0) * 100);
+  const creditCents =
+    eff.creditCents > 0 ? eff.creditCents : Math.round(Number(fallbackAmountUsd || 0) * 100);
   await enqueueFileOp("wallets", () => {
     const wallets = readWallets();
     const w = getOrCreateWallet(wallets, userId);
@@ -432,11 +460,12 @@ app.get("/health", (_, res) =>
     status: "running",
     dataDir: BASE_DATA_DIR,
     botConfigured: BOT_TOKEN.includes(":"),
+    paywayConfigured: Boolean(PAYWAY_MERCHANT_ID && PAYWAY_API_KEY),
     bakongConfigured: Boolean(BAKONG_TOKEN && BAKONG_ACCOUNT_ID),
   })
 );
 
-// Check-in Status (រក្សា balance ពិតប្រាកដក្នុង wallets.json)
+// Check-in Status
 app.post("/api/checkin/status", async (req, res) => {
   const userId = resolveWalletUserId(req.body);
   let payload = null;
@@ -459,7 +488,7 @@ app.post("/api/checkin/status", async (req, res) => {
   res.json(payload);
 });
 
-// Check-in Claim (បូក rewardCents ចូល balanceCents ពិតប្រាកដ)
+// Check-in Claim
 app.post("/api/checkin/claim", async (req, res) => {
   const userId = resolveWalletUserId(req.body);
   let out = { status: 500, body: { ok: false, message: "មិនអាចរក្សាទុកបានទេ" } };
@@ -592,13 +621,124 @@ app.post("/api/wallet/summary", (req, res) => {
   });
 });
 
-// Bakong KHQR: Create Session
+// --- ABA PayWay: Create Order ---
+app.post("/api/payments/payway/create", async (req, res) => {
+  if (!PAYWAY_MERCHANT_ID || !PAYWAY_API_KEY) {
+    return res.status(503).json({
+      ok: false,
+      code: "PAYWAY_NOT_CONFIGURED",
+      message: "មិនទាន់បានកំណត់ PAYWAY_MERCHANT_ID / PAYWAY_API_KEY ទេ",
+    });
+  }
+
+  const userId = resolveWalletUserId(req.body);
+  const plan = String(req.body?.plan || "topup_1").trim();
+  const eff = parsePlanEffect(plan);
+  const tranId = `AIDR${Date.now()}${Math.floor(Math.random() * 1000)}`;
+  const amount = eff.amountUsd.toFixed(2);
+  const reqTime = new Date().toISOString().replace(/[-:TZ.]/g, "").slice(0, 14);
+
+  const returnUrl = `${MINI_APP_URL}/?payway_tran=${encodeURIComponent(tranId)}`;
+  const cancelUrl = `${MINI_APP_URL}/?payway_cancel=1`;
+  const continueSuccessUrl = returnUrl;
+  const paymentOption = "abapay_khqr";
+
+  // ផ្ទៀងផ្ទាត់លំដាប់ field សម្រាប់ hash តាម API version ក្នុង PayWay Portal របស់អ្នក
+  const rawForHash = `${reqTime}${PAYWAY_MERCHANT_ID}${tranId}${amount}${paymentOption}${returnUrl}${cancelUrl}${continueSuccessUrl}`;
+  const hash = signPayWayHash(rawForHash);
+
+  await enqueueFileOp("payway_orders", () => {
+    const orders = readJsonSafe(PAYWAY_ORDERS_FILE, {});
+    orders[tranId] = {
+      tranId,
+      userId,
+      plan,
+      amountUsd: eff.amountUsd,
+      status: "pending",
+      createdAt: new Date().toISOString(),
+    };
+    writeJsonAtomic(PAYWAY_ORDERS_FILE, orders);
+  });
+
+  res.json({
+    ok: true,
+    tranId,
+    checkoutUrl: PAYWAY_CHECKOUT_URL,
+    fields: {
+      req_time: reqTime,
+      merchant_id: PAYWAY_MERCHANT_ID,
+      tran_id: tranId,
+      amount,
+      currency: "USD",
+      payment_option: paymentOption,
+      return_url: returnUrl,
+      cancel_url: cancelUrl,
+      continue_success_url: continueSuccessUrl,
+      hash,
+    },
+  });
+});
+
+// --- ABA PayWay: Pushback / Callback ---
+app.post("/api/payments/payway/callback", async (req, res) => {
+  const tranId = String(req.body?.tran_id || "").trim();
+  const statusCode = String(req.body?.status ?? req.body?.status_code ?? "").trim();
+  if (!tranId) {
+    return res.status(400).json({ status: "error", message: "missing tran_id" });
+  }
+
+  const orders = readJsonSafe(PAYWAY_ORDERS_FILE, {});
+  const order = orders[tranId];
+  if (!order) {
+    return res.status(404).json({ status: "error", message: "order not found" });
+  }
+
+  const isPaid = ["0", "00", "APPROVED", "PAID"].includes(statusCode.toUpperCase());
+  if (!isPaid) {
+    return res.json({ status: "ignored" });
+  }
+
+  let alreadyProcessed = false;
+  await enqueueFileOp("processed_tx", () => {
+    const txMap = readJsonSafe(PROCESSED_TX_FILE, {});
+    if (txMap[`payway_${tranId}`]) {
+      alreadyProcessed = true;
+      return;
+    }
+    txMap[`payway_${tranId}`] = {
+      userId: order.userId,
+      plan: order.plan,
+      at: new Date().toISOString(),
+    };
+    writeJsonAtomic(PROCESSED_TX_FILE, txMap);
+  });
+
+  if (!alreadyProcessed) {
+    await creditWalletForPlan(order.userId, order.plan, order.amountUsd);
+    await enqueueFileOp("payway_orders", () => {
+      const map = readJsonSafe(PAYWAY_ORDERS_FILE, {});
+      if (map[tranId]) {
+        map[tranId].status = "paid";
+        map[tranId].paidAt = new Date().toISOString();
+        writeJsonAtomic(PAYWAY_ORDERS_FILE, map);
+      }
+    });
+    await sendTelegramMessage(
+      ADMIN_CHAT_ID,
+      `💳 ABA PayWay Paid\n🧾 Tran: ${tranId}\n👤 ${order.userId}\n📦 ${order.plan} ($${order.amountUsd})`
+    );
+  }
+
+  return res.json({ status: "ok" });
+});
+
+// Bakong KHQR: Create Session (រក្សាទុកជាជម្រើសបម្រុង)
 app.post("/api/payments/bakong/create", async (req, res) => {
   if (!BAKONG_TOKEN || !BAKONG_ACCOUNT_ID) {
     return res.status(503).json({
       ok: false,
       code: "BAKONG_NOT_CONFIGURED",
-      message: "មិនទាន់បានកំណត់ BAKONG_TOKEN / BAKONG_ACCOUNT_ID ទេ។ សូមប្រើ Receipt Upload បណ្ដោះអាសន្ន។",
+      message: "មិនទាន់បានកំណត់ BAKONG_TOKEN / BAKONG_ACCOUNT_ID ទេ។ សូមប្រើ ABA PayWay ឬ Receipt Upload បណ្ដោះអាសន្ន។",
     });
   }
 
@@ -630,7 +770,7 @@ app.post("/api/payments/bakong/create", async (req, res) => {
   res.json({ ok: true, md5, amountUsd: eff.amountUsd, expiresAt });
 });
 
-// Bakong KHQR: Verify by MD5 & Auto-Credit
+// Bakong KHQR: Verify by MD5 & Auto-Credit (រក្សាទុកជាជម្រើសបម្រុង)
 app.post("/api/payments/bakong/verify", async (req, res) => {
   if (!BAKONG_TOKEN) {
     return res.status(503).json({ ok: false, message: "មិនទាន់មាន BAKONG_TOKEN" });
@@ -999,7 +1139,7 @@ async function pollTelegramUpdates() {
         lastUpdateId = update.update_id;
 
         const cb = update.callback_query;
-        if (cb?.data && String(cb.message?.chat?.id) === String(ADMIN_CHAT_ID)) {
+        if (cb?.data && String(cb.from?.id) === String(ADMIN_CHAT_ID)) {
           const [action, paymentId] = String(cb.data).split(":");
           if (paymentId && (action === "pay_approve" || action === "pay_reject")) {
             const decision = action === "pay_approve" ? "approved" : "rejected";
@@ -1064,3 +1204,6 @@ app.listen(PORT, async () => {
   await syncMenuButton();
   pollTelegramUpdates();
 });
+```[cite: 2]
+
+បន្ទាប់ពី upload ទាំង `index.html` និង `server.js` ថ្មីរួច សូមពិនិត្យកំណត់ `PAYWAY_MERCHANT_ID`, `PAYWAY_API_KEY`, និង `PAYWAY_CHECKOUT_URL` នៅលើ Render/Hosting របស់អ្នក ហើយដាក់ **Pushback URL** ក្នុង ABA PayWay Portal ជា `https://YOUR_DOMAIN/api/payments/payway/callback` ។
