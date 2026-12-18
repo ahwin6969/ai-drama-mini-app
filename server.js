@@ -18,6 +18,7 @@ const PAYWAY_CHECKOUT_URL = (
   process.env.PAYWAY_CHECKOUT_URL ||
   "https://checkout-sandbox.payway.com.kh/api/payment-gateway/v1/payments/purchase"
 ).trim();
+const PAYWAY_PUSHBACK_SECRET = (process.env.PAYWAY_PUSHBACK_SECRET || "").trim();
 
 // --- Bakong KHQR Config (ជម្រើសបម្រុង) ---
 const BAKONG_API_BASE = (process.env.BAKONG_API_BASE || "https://api-bakong.nbc.gov.kh")
@@ -36,6 +37,7 @@ function normalizeMiniAppUrl(raw) {
 
 const MINI_APP_URL = normalizeMiniAppUrl(process.env.MINI_APP_URL);
 
+// ប្រើ /var/data បើមានកំណត់ក្នុង DATA_DIR ដើម្បីរក្សាទិន្នន័យកុំឱ្យបាត់ពេល Deploy ថ្មី
 const BASE_DATA_DIR = process.env.DATA_DIR || __dirname;
 const UPLOADS_DIR = path.join(BASE_DATA_DIR, "uploads");
 const POSTERS_DIR = path.join(UPLOADS_DIR, "posters");
@@ -75,6 +77,7 @@ if (!fs.existsSync(LOGO_FILE) && fs.existsSync(DEFAULT_LOGO_FILE)) {
 const ALLOWED_VIDEO_EXT = [".mp4", ".mov", ".webm", ".mkv"];
 const ALLOWED_IMG_EXT = [".png", ".jpg", ".jpeg", ".webp"];
 
+// Multer storage សម្រាប់វីដេអូ និង Poster
 const mediaStorage = multer.diskStorage({
   destination: (_, file, cb) => {
     cb(null, file.fieldname === "poster" ? POSTERS_DIR : UPLOADS_DIR);
@@ -103,6 +106,7 @@ const uploadMedia = multer({
   },
 });
 
+// Multer storage សម្រាប់ Logo / Profile
 const logoStorage = multer.diskStorage({
   destination: (_, __, cb) => cb(null, BASE_DATA_DIR),
   filename: (_, __, cb) =>
@@ -120,6 +124,7 @@ const uploadLogo = multer({
   },
 });
 
+// Multer storage សម្រាប់ Receipt Fallback
 const uploadReceipt = multer({
   storage: multer.diskStorage({
     destination: (_, __, cb) => cb(null, RECEIPTS_DIR),
@@ -330,12 +335,15 @@ function getProvidedKey(req) {
   return req.body?.adminKey || req.headers["x-admin-key"] || req.query?.adminKey;
 }
 
+function timingSafeEqualStr(aStr, bStr) {
+  const a = Buffer.from(String(aStr || ""), "utf8");
+  const b = Buffer.from(String(bStr || ""), "utf8");
+  return a.length > 0 && a.length === b.length && crypto.timingSafeEqual(a, b);
+}
+
 function checkKey(req, res) {
   const key = String(getProvidedKey(req) || "").trim();
-  const a = Buffer.from(key, "utf8");
-  const b = Buffer.from(SECRET_KEY, "utf8");
-  const match = a.length > 0 && a.length === b.length && crypto.timingSafeEqual(a, b);
-  if (!match) {
+  if (!timingSafeEqualStr(key, SECRET_KEY)) {
     res.status(403).json({ ok: false, message: "កូដសម្ងាត់ Admin មិនត្រឹមត្រូវទេ!" });
     return false;
   }
@@ -643,7 +651,7 @@ app.post("/api/payments/payway/create", async (req, res) => {
   const rawForHash = `${reqTime}${PAYWAY_MERCHANT_ID}${tranId}${amount}${paymentOption}${returnUrl}${cancelUrl}${continueSuccessUrl}`;
   const hash = signPayWayHash(rawForHash);
 
-  await enqueueFileOp("payway_orders", () => {
+  await enqueueFileOp("payments_state", () => {
     const orders = readJsonSafe(PAYWAY_ORDERS_FILE, {});
     orders[tranId] = {
       tranId,
@@ -676,6 +684,15 @@ app.post("/api/payments/payway/create", async (req, res) => {
 });
 
 app.post("/api/payments/payway/callback", async (req, res) => {
+  if (PAYWAY_PUSHBACK_SECRET) {
+    const provided = String(
+      req.headers["x-payway-secret"] || req.body?.secret || req.query?.secret || ""
+    ).trim();
+    if (!timingSafeEqualStr(provided, PAYWAY_PUSHBACK_SECRET)) {
+      return res.status(401).json({ status: "error", message: "invalid pushback secret" });
+    }
+  }
+
   const tranId = String(req.body?.tran_id || "").trim();
   const statusCode = String(req.body?.status ?? req.body?.status_code ?? "").trim();
   if (!tranId) {
@@ -690,29 +707,26 @@ app.post("/api/payments/payway/callback", async (req, res) => {
   let order = null;
   let shouldCredit = false;
 
-  await enqueueFileOp("payway_orders", async () => {
+  await enqueueFileOp("payments_state", () => {
     const orders = readJsonSafe(PAYWAY_ORDERS_FILE, {});
     const found = orders[tranId];
     if (!found) return;
     order = found;
 
-    await enqueueFileOp("processed_tx", () => {
-      const txMap = readJsonSafe(PROCESSED_TX_FILE, {});
-      if (txMap[`payway_${tranId}`]) return;
-      txMap[`payway_${tranId}`] = {
-        userId: found.userId,
-        plan: found.plan,
-        at: new Date().toISOString(),
-      };
-      writeJsonAtomic(PROCESSED_TX_FILE, txMap);
-      shouldCredit = true;
-    });
+    const txMap = readJsonSafe(PROCESSED_TX_FILE, {});
+    if (txMap[`payway_${tranId}`]) return;
 
-    if (shouldCredit) {
-      orders[tranId].status = "paid";
-      orders[tranId].paidAt = new Date().toISOString();
-      writeJsonAtomic(PAYWAY_ORDERS_FILE, orders);
-    }
+    txMap[`payway_${tranId}`] = {
+      userId: found.userId,
+      plan: found.plan,
+      at: new Date().toISOString(),
+    };
+    writeJsonAtomic(PROCESSED_TX_FILE, txMap);
+
+    orders[tranId].status = "paid";
+    orders[tranId].paidAt = new Date().toISOString();
+    writeJsonAtomic(PAYWAY_ORDERS_FILE, orders);
+    shouldCredit = true;
   });
 
   if (!order) {
@@ -813,7 +827,7 @@ app.post("/api/payments/bakong/verify", async (req, res) => {
   }
 
   let alreadyProcessed = false;
-  await enqueueFileOp("processed_tx", () => {
+  await enqueueFileOp("payments_state", () => {
     const txMap = readJsonSafe(PROCESSED_TX_FILE, {});
     if (txMap[md5]) {
       alreadyProcessed = true;
@@ -1187,6 +1201,3 @@ app.listen(PORT, async () => {
   await syncMenuButton();
   pollTelegramUpdates();
 });
-```[cite: 2, 3]
-
-បើនៅតែមាន error ពេល start សូមផ្ញើ log/stack trace មួយបន្ទាត់មក ខ្ញុំនឹងចង្អុលចំកន្លែងភ្លាម។
