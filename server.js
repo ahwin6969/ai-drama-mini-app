@@ -315,6 +315,13 @@ app.use((err, req, res, next) => {
 
 // Telegram Polling សម្រាប់ /start
 let lastUpdateId = 0;
+async function clearWebhookOnce() {
+  if (!BOT_TOKEN.includes(":")) return;
+  try {
+    await fetch(`https://api.telegram.org/bot${BOT_TOKEN}/deleteWebhook?drop_pending_updates=false`);
+  } catch (_) {}
+}
+
 async function pollTelegramUpdates() {
   if (!BOT_TOKEN.includes(":")) return;
   try {
@@ -326,7 +333,8 @@ async function pollTelegramUpdates() {
       for (const update of data.result) {
         lastUpdateId = update.update_id;
         const msg = update.message;
-        if (msg && msg.text === "/start") {
+        const text = (msg?.text || "").trim();
+        if (msg && (text === "/start" || text.startsWith("/start@"))) {
           const firstName = msg.from?.first_name || "មិត្ត";
           const hasHttps =
             MINI_APP_URL.startsWith("https://") && !MINI_APP_URL.includes("YOUR-TUNNEL-URL");
@@ -353,9 +361,10 @@ async function pollTelegramUpdates() {
   setTimeout(pollTelegramUpdates, 2000);
 }
 
-app.listen(PORT, () => {
+app.listen(PORT, async () => {
   console.log(`Server: http://localhost:${PORT}`);
   console.log(`Admin Panel: http://localhost:${PORT}/admin.html`);
   console.log(`Data Dir: ${BASE_DATA_DIR}`);
+  await clearWebhookOnce();
   pollTelegramUpdates();
 });
