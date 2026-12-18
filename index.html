@@ -527,7 +527,7 @@
       margin-bottom: 14px;
     }
 
-    /* Wallet UI (matches screenshots) */
+    /* Wallet UI */
     .wallet-heading { font-size: 22px; font-weight: 700; margin: 2px 0 14px; }
     .wallet-balance-card {
       position: relative;
@@ -914,6 +914,37 @@
       font-size: 12px;
     }
 
+    /* VIP Plans Modal Styles */
+    .vip-plan-list { display: flex; flex-direction: column; gap: 10px; margin: 14px 0 16px; }
+    .vip-plan-item {
+      display: flex; align-items: center; justify-content: space-between; gap: 10px;
+      padding: 13px 14px; border-radius: 16px; cursor: pointer;
+      background: rgba(255, 255, 255, 0.04); border: 1.5px solid var(--border);
+    }
+    .vip-plan-item.active {
+      border-color: var(--pink);
+      background: rgba(236, 72, 153, 0.12);
+    }
+    .vip-radio {
+      width: 18px; height: 18px; border-radius: 50%;
+      border: 2px solid var(--muted); flex-shrink: 0; position: relative;
+    }
+    .vip-plan-item.active .vip-radio { border-color: var(--pink); }
+    .vip-plan-item.active .vip-radio::after {
+      content: ""; position: absolute; inset: 3px; border-radius: 50%; background: var(--pink);
+    }
+    .vip-tag {
+      display: inline-block; padding: 2px 8px; border-radius: 8px;
+      font-size: 10px; font-weight: 700; background: rgba(255, 255, 255, 0.1); color: #e9d5ff;
+    }
+    .vip-strike { font-size: 11px; color: var(--muted); text-decoration: line-through; }
+    .vip-price { font-size: 18px; font-weight: 700; color: var(--gold); }
+    .btn-khqr-gold {
+      width: 100%; border: none; border-radius: 16px; padding: 14px;
+      font-size: 15px; font-weight: 700; color: #1d1200; cursor: pointer;
+      background: linear-gradient(180deg, #fde047, #f59e0b);
+    }
+
     /* Floating Widget */
     .float-widget {
       position: fixed;
@@ -1272,7 +1303,7 @@
         <span class="checkin-pill" id="vipModalBadge">● សិទ្ធិពិសេស VIP</span>
         <h2 style="margin: 4px 0; font-size: 20px;">AI_DRAMA VIP Pass</h2>
         <div id="vipModalDesc" style="font-size: 12px; color: var(--muted); margin-bottom: 14px;">
-          ដោះសោភាគពិសេសដោយប្រើសមតុល្យក្នុងកាបូប ឬទូទាត់តាម KHQR auto-sync។
+          ដោះសោភាគពិសេសដោយប្រើសមតុល្យក្នុងកាបូប ឬទូទាត់តាម ABA PayWay (KHQR)។
         </div>
       </div>
 
@@ -1291,20 +1322,39 @@
 
       <div style="display: flex; gap: 8px; margin-top: 14px;">
         <button class="btn-secondary" style="flex: 1;" onclick="closeVipModal(); openCheckin();">🎁 ចុះវត្តមាន</button>
-        <button class="btn-gradient" style="flex: 1;" onclick="closeVipModal(); openPayModal();">💳 ទិញ VIP / បញ្ចូលលុយ</button>
+        <button class="btn-gradient" style="flex: 1;" onclick="closeVipModal(); openVipPlansModal();">👑 មើលកញ្ចប់ VIP</button>
       </div>
     </div>
   </div>
 
-  <!-- Auto KHQR Payment Modal -->
+  <!-- VIP Plans Modal -->
+  <div class="modal-backdrop" id="vipPlansModal">
+    <div class="modal-card">
+      <button class="close-btn" onclick="closeVipPlansModal()">✕</button>
+      <div style="text-align:center;">
+        <div style="width:54px;height:54px;margin:0 auto 8px;border-radius:16px;background:linear-gradient(180deg,#fde047,#f59e0b);display:grid;place-items:center;font-size:28px;color:#1d1200;">👑</div>
+        <h2 style="margin:0;font-size:22px;">សមាជិក VIP</h2>
+        <div style="font-size:12px;color:var(--muted);margin-top:4px;">មើលគ្រប់រឿងទាំងអស់ដោយមិនចាំបាច់ទិញម្ដងៗ</div>
+      </div>
+      <div style="margin:12px 0;font-size:12px;color:#e4dff2;line-height:1.8;">
+        <div>✓ មើលគ្រប់រឿង និងគ្រប់ភាគ</div>
+        <div>✓ រឿងភាគ AI ថ្មីៗរៀងរាល់សប្ដាហ៍</div>
+        <div>✓ គុណភាពច្បាស់ HD</div>
+      </div>
+      <div class="vip-plan-list" id="vipPlansList"></div>
+      <button class="btn-khqr-gold" onclick="paySelectedVipPlan()">⊞ បង់តាម KHQR</button>
+    </div>
+  </div>
+
+  <!-- ABA PayWay Payment Modal -->
   <div class="modal-backdrop" id="payModal">
     <div class="modal-card">
       <button class="close-btn" onclick="closePayModal()">✕</button>
       <div style="text-align:center;">
-        <span class="checkin-pill">● Auto KHQR Payment</span>
+        <span class="checkin-pill">● ABA PayWay • KHQR</span>
         <h2 style="margin:4px 0;font-size:19px;">ទូទាត់ប្រាក់ • SOKMEAN KORB</h2>
         <div id="payStatusText" style="font-size:12px;color:var(--muted);margin-bottom:10px;">
-          ស្កេន QR រួចចុច «ពិនិត្យការទូទាត់» ឬបើក Auto (20s)
+          ជ្រើសរើសកញ្ចប់ រួចចុច «បង់តាម ABA PayWay (KHQR)»
         </div>
         <img src="/khqr-payment.png" alt="KHQR Payment" style="width:100%;max-width:240px;border-radius:14px;border:1px solid var(--border);" onerror="this.style.display='none'" />
       </div>
@@ -1314,17 +1364,16 @@
         <option value="topup_3|$3.00">បញ្ចូលលុយ — $3.00</option>
         <option value="topup_5|$5.00">បញ្ចូលលុយ — $5.00</option>
         <option value="topup_10|$10.00">បញ្ចូលលុយ — $10.00</option>
-        <option value="vip_7d|$1.00">VIP 7 ថ្ងៃ — $1.00</option>
-        <option value="vip_30d|$3.00">VIP 30 ថ្ងៃ — $3.00</option>
+        <option value="vip_7d|$2.99">VIP 1 សប្ដាហ៍ — $2.99</option>
+        <option value="vip_14d|$5.99">VIP 2 សប្ដាហ៍ — $5.99</option>
+        <option value="vip_30d|$9.99">VIP 1 ខែ — $9.99</option>
+        <option value="vip_120d|$25.99">VIP 4 ខែ — $25.99</option>
+        <option value="vip_lifetime|$99.99">VIP មួយជីវិត — $99.99</option>
       </select>
 
-      <input id="bakongMd5Input" class="search-box" style="margin:0 0 8px 0;border-radius:12px;padding:10px;"
-        placeholder="MD5 (32 តួ ពី Dynamic KHQR)" />
-
-      <div style="display:flex;gap:8px;">
-        <button class="btn-gradient" style="flex:1;" onclick="verifyBakongNow()">⚡ ពិនិត្យការទូទាត់</button>
-        <button class="btn-secondary" onclick="toggleAutoBakongPoll()">Auto: <span id="autoPollState">OFF</span></button>
-      </div>
+      <button class="btn-gradient" style="width:100%;margin-bottom:8px;" onclick="startPayWayFromModal()">
+        💳 បង់តាម ABA PayWay (KHQR)
+      </button>
 
       <hr style="border:none;border-top:1px solid var(--border);margin:14px 0;" />
 
@@ -1398,10 +1447,9 @@
   </nav>
 
   <script>
-    // [CONFIG] ប្ដូរឈ្មោះ Bot Username, Mini App Short Name និង Channel Link ឱ្យត្រូវនឹង Bot របស់អ្នក
-    const TELEGRAM_BOT_USERNAME = "YOUR_BOT_USERNAME";
+    const TELEGRAM_BOT_USERNAME = "AI_DramaOfficial_bot";
     const TELEGRAM_APP_NAME = "app";
-    const TELEGRAM_CHANNEL_URL = "https://t.me/YOUR_CHANNEL_USERNAME";
+    const TELEGRAM_CHANNEL_URL = "https://t.me/AI_DramaOfficial_bot";
 
     const tg = window.Telegram?.WebApp;
     if (tg) {
@@ -1492,6 +1540,15 @@
     ];
     let selectedPackId = "topup_5";
     let selectedPromo = "first_100";
+
+    const VIP_PLANS = [
+      { id: "vip_7d", label: "1 សប្ដាហ៍", perDay: "$0.43/ថ្ងៃ", tag: "កញ្ចប់ដំបូង", strike: "$5.99", price: "$2.99", amountUsd: 2.99 },
+      { id: "vip_14d", label: "2 សប្ដាហ៍", perDay: "$0.43/ថ្ងៃ", tag: "ចំណេញនិងពេញនិយម", strike: "", price: "$5.99", amountUsd: 5.99 },
+      { id: "vip_30d", label: "1 ខែ", perDay: "$0.33/ថ្ងៃ", tag: "ពេញនិយមខ្លាំង", strike: "$15.99", price: "$9.99", amountUsd: 9.99 },
+      { id: "vip_120d", label: "4 ខែ", perDay: "$0.22/ថ្ងៃ", tag: "ចំណេញខ្លាំង", strike: "$35.99", price: "$25.99", amountUsd: 25.99 },
+      { id: "vip_lifetime", label: "មួយជីវិត", perDay: "$0.03/ថ្ងៃ", tag: "ពេលដាច់ភ្ជាប់វិញស្វ័យប្រវត្តិ", strike: "$150", price: "$99.99", amountUsd: 99.99 }
+    ];
+    let selectedVipPlanId = "vip_30d";
 
     function localDayKey() {
       const d = new Date();
@@ -1627,7 +1684,7 @@
         desc.textContent = `គណនី VIP របស់អ្នកកំពុងដំណើរការរហូតដល់ ${expDate}។`;
       } else {
         badge.textContent = "● សិទ្ធិពិសេស VIP";
-        desc.textContent = "ដោះសោភាគពិសេសដោយប្រើសមតុល្យក្នុងកាបូប ឬទូទាត់តាម KHQR auto-sync។";
+        desc.textContent = "ដោះសោភាគពិសេសដោយប្រើសមតុល្យក្នុងកាបូប ឬទូទាត់តាម ABA PayWay (KHQR)។";
       }
       document.getElementById("vipModal").classList.add("open");
     }
@@ -1636,7 +1693,52 @@
       document.getElementById("vipModal").classList.remove("open");
     }
 
-    let bakongPollTimer = null;
+    function renderVipPlansList() {
+      const el = document.getElementById("vipPlansList");
+      if (!el) return;
+      el.innerHTML = VIP_PLANS.map(p => `
+        <div class="vip-plan-item ${p.id === selectedVipPlanId ? "active" : ""}" onclick="selectedVipPlanId='${p.id}'; renderVipPlansList();">
+          <div style="display:flex;align-items:center;gap:10px;">
+            <span class="vip-radio"></span>
+            <div>
+              <div style="font-weight:700;font-size:14px;">${escapeHtml(p.label)}</div>
+              <div style="font-size:11px;color:var(--muted);">${escapeHtml(p.perDay)}</div>
+            </div>
+          </div>
+          <div style="text-align:right;">
+            <span class="vip-tag">${escapeHtml(p.tag)}</span>
+            <div style="margin-top:4px;">
+              ${p.strike ? `<span class="vip-strike">${escapeHtml(p.strike)}</span> ` : ""}
+              <span class="vip-price">${escapeHtml(p.price)}</span>
+            </div>
+          </div>
+        </div>
+      `).join("");
+    }
+
+    function openVipPlansModal() {
+      haptic();
+      renderVipPlansList();
+      document.getElementById("vipPlansModal")?.classList.add("open");
+    }
+
+    function closeVipPlansModal() {
+      document.getElementById("vipPlansModal")?.classList.remove("open");
+    }
+
+    async function paySelectedVipPlan() {
+      const planObj = VIP_PLANS.find(p => p.id === selectedVipPlanId) || VIP_PLANS[2];
+      await startPayWayCheckout(planObj.id);
+    }
+
+    let paywayPollTimer = null;
+
+    function stopPaywayPoll() {
+      if (paywayPollTimer) {
+        clearInterval(paywayPollTimer);
+        paywayPollTimer = null;
+      }
+    }
 
     function openPayModal(plan = null, amount = null) {
       haptic();
@@ -1645,73 +1747,77 @@
         const val = `${plan}|${amount}`;
         if (sel && [...sel.options].some(o => o.value === val)) sel.value = val;
       }
-      document.getElementById("payStatusText").textContent = "ស្កេន QR រួចចុច «ពិនិត្យការទូទាត់» ឬបើក Auto (20s)";
+      document.getElementById("payStatusText").textContent = "ជ្រើសរើសកញ្ចប់ រួចចុច «បង់តាម ABA PayWay (KHQR)»";
       document.getElementById("payModal").classList.add("open");
     }
 
     function closePayModal() {
-      stopBakongPoll();
+      stopPaywayPoll();
       document.getElementById("payModal").classList.remove("open");
     }
 
-    function stopBakongPoll() {
-      if (bakongPollTimer) {
-        clearInterval(bakongPollTimer);
-        bakongPollTimer = null;
-      }
-      const el = document.getElementById("autoPollState");
-      if (el) el.textContent = "OFF";
+    async function startPayWayFromModal() {
+      const [plan] = (document.getElementById("payPlan")?.value || "topup_1|$1.00").split("|");
+      await startPayWayCheckout(plan);
     }
 
-    function toggleAutoBakongPoll() {
+    async function startPayWayCheckout(plan) {
       haptic();
-      if (bakongPollTimer) {
-        stopBakongPoll();
-        return;
-      }
-      document.getElementById("autoPollState").textContent = "ON";
-      bakongPollTimer = setInterval(() => verifyBakongNow(true), 20000);
-      verifyBakongNow(true);
-    }
-
-    async function verifyBakongNow(silent = false) {
-      const md5 = (document.getElementById("bakongMd5Input")?.value || "").trim().toLowerCase();
-      if (!/^[a-f0-9]{32}$/.test(md5)) {
-        if (!silent) showToast("សូមបញ្ចូល MD5 32 តួពី Dynamic KHQR");
-        return;
-      }
-
-      const prevBalance = Number(state.balanceCents) || 0;
-      const prevVip = Boolean(state.vipActive);
+      stopPaywayPoll();
 
       try {
-        const res = await fetch("/api/payments/bakong/verify", {
+        const res = await fetch("/api/payments/payway/create", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ md5 })
+          body: JSON.stringify({
+            plan,
+            initData: tg?.initData || "",
+            userId: user?.id || null,
+          }),
         });
         const data = await res.json().catch(() => ({}));
         if (!res.ok || !data?.ok) {
-          if (!silent) showToast(data?.message || "មិនទាន់ផ្ទៀងផ្ទាត់បានទេ");
+          showToast(data?.message || "មិនអាចបង្កើត PayWay checkout បានទេ");
           return;
         }
 
-        if (data.status === "paid") {
+        const form = document.createElement("form");
+        form.method = "POST";
+        form.action = data.checkoutUrl;
+        form.target = "_blank";
+        Object.entries(data.fields || {}).forEach(([k, v]) => {
+          const input = document.createElement("input");
+          input.type = "hidden";
+          input.name = k;
+          input.value = String(v);
+          form.appendChild(input);
+        });
+        document.body.appendChild(form);
+        form.submit();
+        form.remove();
+
+        const prevBalance = Number(state.balanceCents) || 0;
+        const prevVip = Boolean(state.vipActive);
+        let tries = 0;
+
+        showToast("⏳ កំពុងរង់ចាំការបញ្ជាក់ពី ABA PayWay...");
+        paywayPollTimer = setInterval(async () => {
+          tries += 1;
           await syncWalletSummary();
-          const diff = Math.max(0, (Number(state.balanceCents) || 0) - prevBalance);
-          if (diff > 0) pushLedger("Bakong KHQR Auto Top-up", diff);
-          saveState();
-          stopBakongPoll();
-          showToast(diff > 0 ? `⚡ លុយចូល auto +${formatMoneyFromCents(diff)}` : "👑 VIP បានបើក auto");
-          closePayModal();
-        } else if (!silent) {
-          document.getElementById("payStatusText").textContent = "មិនទាន់ឃើញលុយចូលទេ — សូមព្យាយាមម្ដងទៀត";
-        } else if (!prevVip && state.vipActive) {
-          stopBakongPoll();
-          closePayModal();
-        }
+          const credited =
+            (Number(state.balanceCents) || 0) > prevBalance ||
+            (!prevVip && state.vipActive);
+          if (credited) {
+            stopPaywayPoll();
+            showToast("✅ ការទូទាត់ ABA PayWay ជោគជ័យ!");
+            closePayModal();
+            closeVipPlansModal();
+          } else if (tries >= 24) {
+            stopPaywayPoll();
+          }
+        }, 5000);
       } catch (_) {
-        if (!silent) showToast("បញ្ហាបណ្ដាញ");
+        showToast("បញ្ហាបណ្ដាញ សូមព្យាយាមម្ដងទៀត");
       }
     }
 
@@ -1925,7 +2031,7 @@
         : `<div class="empty-state">📚 មិនទាន់មានរឿងដែលអ្នកបានរក្សាទុកទេ<br>ចុចរូប ♡ លើរឿងណាមួយដើម្បីរក្សាទុក</div>`;
     }
 
-    // Daily Check-in (Server is authoritative for balance & streak)
+    // Daily Check-in
     async function syncCheckinFromServer() {
       try {
         const res = await fetch("/api/checkin/status", {
@@ -2051,7 +2157,7 @@
       }
     }
 
-    // Video Player Modal (Multi-Episode + VIP + Resume + Auto-Next + Fullscreen)
+    // Video Player Modal
     let currentDrama = null;
     let currentEp = 1;
     let autoNextTimer = null;
@@ -2232,7 +2338,6 @@
       }
     }
 
-    // Mini App Deep Link Share (clean URL without #tgWebAppData)
     function buildMiniAppShareLink(dramaId, epNum, extraPayload = "") {
       const payload = extraPayload || `drama_${encodeURIComponent(dramaId)}_ep_${Number(epNum) || 1}`;
       if (TELEGRAM_BOT_USERNAME && TELEGRAM_BOT_USERNAME !== "YOUR_BOT_USERNAME") {
@@ -2290,7 +2395,7 @@
 
     function openTelegramChannel() {
       haptic();
-      if (tg?.openTelegramLink && TELEGRAM_CHANNEL_URL.startsWith("https://t.me/")) {
+      if (tg?.openTelegramLink) {
         tg.openTelegramLink(TELEGRAM_CHANNEL_URL);
       } else {
         window.open(TELEGRAM_CHANNEL_URL, "_blank", "noopener,noreferrer");
@@ -2436,7 +2541,7 @@
                 : (isEn ? "Watch all dramas without unlocking" : "មើលគ្រប់រឿងទាំងអស់ដោយមិនចាំបាច់ទិញម្ដងៗ")}
             </div>
           </div>
-          <button class="btn-vip-gold" onclick="openPayModal('vip_30d', '$3.00')">${isEn ? "Buy VIP" : "ទិញ VIP"}</button>
+          <button class="btn-vip-gold" onclick="openVipPlansModal()">${isEn ? "Buy VIP" : "ទិញ VIP"}</button>
         </div>
 
         <div class="wallet-section-title">${isEn ? "Select Amount" : "ជ្រើសរើសចំនួនទឹកប្រាក់"}</div>
@@ -2474,14 +2579,14 @@
           <div style="display:flex;align-items:center;gap:12px;">
             <div class="khqr-logo">KHQR</div>
             <div>
-              <div style="font-weight:700;font-size:14px;">KHQR</div>
+              <div style="font-weight:700;font-size:14px;">ABA PayWay (KHQR)</div>
               <div style="font-size:11px;color:var(--muted);">ABA, ACLEDA, Wing, Bakong និងធនាគារទាំងអស់</div>
             </div>
           </div>
           <div class="radio-dot"></div>
         </div>
 
-        <button class="btn-pay-big" onclick="openPayModal('${pack.id}', '${pack.amount}')">
+        <button class="btn-pay-big" onclick="startPayWayCheckout('${pack.id}')">
           ⊞ ${isEn ? "Pay" : "បង់"} ${escapeHtml(pack.amount)}
         </button>
 
@@ -2529,7 +2634,7 @@
                 : (isEn ? "Upgrade to VIP to watch all dramas" : "ក្លាយជា VIP ដើម្បីមើលគ្រប់រឿង")}
             </div>
           </div>
-          <button class="btn-vip-buy" onclick="openPayModal()">${isEn ? "Buy VIP" : "ទិញ VIP"}</button>
+          <button class="btn-vip-buy" onclick="openVipPlansModal()">${isEn ? "Buy VIP" : "ទិញ VIP"}</button>
         </div>
 
         <div class="stats-row">
