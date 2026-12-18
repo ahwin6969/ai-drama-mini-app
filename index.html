@@ -155,13 +155,14 @@
 
     .hero-slide {
       display: none;
-      height: 295px;
+      height: 310px;
       padding: 20px;
       position: relative;
       flex-direction: column;
       justify-content: flex-end;
       background-size: cover;
-      background-position: center;
+      background-position: center 15%;
+      background-repeat: no-repeat;
       animation: fadeIn 0.35s ease;
     }
 
@@ -175,7 +176,13 @@
     .hero-overlay {
       position: absolute;
       inset: 0;
-      background: linear-gradient(180deg, rgba(10, 8, 18, 0.08) 0%, rgba(10, 8, 18, 0.65) 60%, rgba(10, 8, 18, 0.96) 100%);
+      background: linear-gradient(
+        180deg,
+        rgba(10, 8, 18, 0.05) 0%,
+        rgba(10, 8, 18, 0.48) 46%,
+        rgba(10, 8, 18, 0.96) 80%,
+        rgba(10, 8, 18, 1) 100%
+      );
     }
 
     .hero-content {
@@ -403,7 +410,8 @@
       justify-content: space-between;
       padding: 9px;
       background-size: cover;
-      background-position: center;
+      background-position: center 15%;
+      background-repeat: no-repeat;
     }
 
     .thumb-overlay {
@@ -900,6 +908,12 @@
       return u.startsWith("/uploads/") || u.startsWith("https://");
     }
 
+    function withCacheBust(url, version) {
+      if (!version) return url;
+      const sep = url.includes("?") ? "&" : "?";
+      return `${url}${sep}v=${encodeURIComponent(String(version))}`;
+    }
+
     let toastTimer;
     function showToast(msg) {
       const el = document.getElementById("toast");
@@ -914,7 +928,6 @@
       ? `${user.first_name} • ID: ${user.id}`
       : "Test Mode";
 
-    // ទាញតែរឿងពិតពី Server (/api/dramas) — គ្មានរឿងគំរូ Mock Data
     let dramas = [];
 
     const rewards = [0.02, 0.02, 0.03, 0.03, 0.05, 0.05, 0.50];
@@ -940,7 +953,9 @@
 
     function getBgStyle(d) {
       if (isSafeMediaUrl(d.posterUrl)) {
-        return `background-image: url('${escapeHtml(d.posterUrl)}'); background-size: cover; background-position: center;`;
+        const version = d.updatedAt || d.createdAt || d.id || "";
+        const poster = withCacheBust(d.posterUrl.trim(), version);
+        return `background-image: url('${escapeHtml(poster)}'); background-size: cover; background-position: center 15%; background-repeat: no-repeat;`;
       }
       return `background: ${escapeHtml(d.grad || "linear-gradient(135deg, #271b42, #110d1f)")};`;
     }
