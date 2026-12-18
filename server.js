@@ -377,6 +377,15 @@ app.post("/api/admin/logo", uploadLogo.single("logo"), (req, res) => {
   res.json({ ok: true, logoUrl: `/logo.png?t=${Date.now()}` });
 });
 
+// បម្រើ Mini App (index.html) សម្រាប់ root path '/'
+app.get("/", (_, res) => {
+  const indexPath = path.join(__dirname, "index.html");
+  if (!fs.existsSync(indexPath)) {
+    return res.status(404).send("index.html not found");
+  }
+  return res.sendFile(indexPath);
+});
+
 // Global Error Handler
 app.use((err, req, res, next) => {
   if (err) {
