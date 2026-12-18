@@ -43,6 +43,7 @@ if (!fs.existsSync(LOGO_FILE) && fs.existsSync(DEFAULT_LOGO_FILE)) {
 const ALLOWED_VIDEO_EXT = [".mp4", ".mov", ".webm", ".mkv"];
 const ALLOWED_IMG_EXT = [".png", ".jpg", ".jpeg", ".webp"];
 
+// Multer storage សម្រាប់វីដេអូ និង Poster
 const mediaStorage = multer.diskStorage({
   destination: (_, file, cb) => {
     cb(null, file.fieldname === "poster" ? POSTERS_DIR : UPLOADS_DIR);
@@ -71,9 +72,11 @@ const uploadMedia = multer({
   },
 });
 
+// Multer storage សម្រាប់ Logo / Profile (រក្សាជា temp file សិន ទើប rename បន្ទាប់ពីឆែក key)
 const logoStorage = multer.diskStorage({
   destination: (_, __, cb) => cb(null, BASE_DATA_DIR),
-  filename: (_, __, cb) => cb(null, `logo-upload-${Date.now()}-${Math.round(Math.random() * 1e6)}.png`),
+  filename: (_, __, cb) =>
+    cb(null, `logo-upload-${Date.now()}-${Math.round(Math.random() * 1e6)}.png`),
 });
 
 const uploadLogo = multer({
@@ -90,6 +93,7 @@ const uploadLogo = multer({
 app.use(express.json({ limit: "20mb" }));
 app.use(express.urlencoded({ extended: true, limit: "20mb" }));
 
+// បម្រើ logo.png ពី DATA_DIR ជាមុន បើគ្មានទើបយកពី __dirname
 app.get("/logo.png", (_, res) => {
   if (fs.existsSync(LOGO_FILE)) return res.sendFile(LOGO_FILE);
   if (fs.existsSync(DEFAULT_LOGO_FILE)) return res.sendFile(DEFAULT_LOGO_FILE);
@@ -194,14 +198,22 @@ async function syncMenuButton() {
   } catch (_) {}
 }
 
+// Health Check (សម្រាប់ Hosting / Render)
 app.get("/health", (_, res) =>
-  res.json({ ok: true, status: "running", dataDir: BASE_DATA_DIR, botConfigured: BOT_TOKEN.includes(":") })
+  res.json({
+    ok: true,
+    status: "running",
+    dataDir: BASE_DATA_DIR,
+    botConfigured: BOT_TOKEN.includes(":"),
+  })
 );
 
+// 1. ទាញបញ្ជីរឿងទាំងអស់
 app.get("/api/dramas", (_, res) => {
   res.json({ ok: true, dramas: readDramas() });
 });
 
+// 2. Admin Post រឿងថ្មី (គាំទ្រ Poster + ភាគទី 1)
 app.post(
   "/api/admin/upload",
   uploadMedia.fields([
@@ -222,7 +234,9 @@ app.post(
     if (!title || !cat || !videoFile) {
       if (videoFile) removeFileIfExists(`/uploads/${videoFile.filename}`);
       if (posterFile) removeFileIfExists(`/uploads/posters/${posterFile.filename}`);
-      return res.status(400).json({ ok: false, message: "សូមបំពេញចំណងជើង ប្រភេទ និងជ្រើសរើសវីដេអូ!" });
+      return res
+        .status(400)
+        .json({ ok: false, message: "សូមបំពេញចំណងជើង ប្រភេទ និងជ្រើសរើសវីដេអូ!" });
     }
 
     const list = readDramas();
@@ -259,6 +273,7 @@ app.post(
   }
 );
 
+// 3. Admin បន្ថែមភាគថ្មី (Multi-Episode)
 app.post("/api/admin/dramas/:id/episodes", uploadMedia.single("video"), (req, res) => {
   const file = req.file;
   if (!checkKey(req, res)) {
@@ -299,6 +314,7 @@ app.post("/api/admin/dramas/:id/episodes", uploadMedia.single("video"), (req, re
   res.json({ ok: true, drama });
 });
 
+// 4. Admin កែតម្រូវចំណងជើង / Move Category / Rating / ភាគ
 app.put("/api/admin/dramas/:id", (req, res) => {
   if (!checkKey(req, res)) return;
   const { title, cat, rating, totalEps } = req.body;
@@ -316,6 +332,7 @@ app.put("/api/admin/dramas/:id", (req, res) => {
   res.json({ ok: true, drama: list[idx] });
 });
 
+// 5. Admin លុបរឿងចេញ (លុបទាំង Poster និងវីដេអូគ្រប់ភាគ)
 app.delete("/api/admin/dramas/:id", (req, res) => {
   if (!checkKey(req, res)) return;
   const list = readDramas();
@@ -333,11 +350,14 @@ app.delete("/api/admin/dramas/:id", (req, res) => {
   res.json({ ok: true, removed });
 });
 
+// 6. Admin ប្ដូរ Logo / Profile
 app.post("/api/admin/logo", uploadLogo.single("logo"), (req, res) => {
   const uploaded = req.file;
   if (!checkKey(req, res)) {
     if (uploaded?.path && fs.existsSync(uploaded.path)) {
-      try { fs.unlinkSync(uploaded.path); } catch (_) {}
+      try {
+        fs.unlinkSync(uploaded.path);
+      } catch (_) {}
     }
     return;
   }
@@ -348,13 +368,16 @@ app.post("/api/admin/logo", uploadLogo.single("logo"), (req, res) => {
   try {
     fs.renameSync(uploaded.path, LOGO_FILE);
   } catch (err) {
-    try { fs.unlinkSync(uploaded.path); } catch (_) {}
+    try {
+      fs.unlinkSync(uploaded.path);
+    } catch (_) {}
     return res.status(500).json({ ok: false, message: "មិនអាចរក្សាទុក Logo បានទេ" });
   }
 
   res.json({ ok: true, logoUrl: `/logo.png?t=${Date.now()}` });
 });
 
+// Global Error Handler
 app.use((err, req, res, next) => {
   if (err) {
     if (err.code === "LIMIT_FILE_SIZE") {
@@ -368,6 +391,7 @@ app.use((err, req, res, next) => {
   next();
 });
 
+// Telegram Polling សម្រាប់ /start
 let lastUpdateId = 0;
 
 async function clearWebhookOnce() {
@@ -427,4 +451,3 @@ app.listen(PORT, async () => {
   await syncMenuButton();
   pollTelegramUpdates();
 });
-```[cite: 13]
