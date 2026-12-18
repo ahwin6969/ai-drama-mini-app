@@ -45,7 +45,7 @@
       top: 14px;
       left: 50%;
       transform: translateX(-50%) translateY(-80px);
-      z-index: 120;
+      z-index: 100;
       background: rgba(20, 16, 34, 0.96);
       border: 1px solid rgba(236, 72, 153, 0.45);
       color: #fff;
@@ -527,24 +527,8 @@
       margin-bottom: 14px;
     }
 
-    .wallet-actions {
-      display: flex;
-      gap: 8px;
-      margin: 10px 0 12px 0;
-    }
-    .wallet-actions button { flex: 1; }
-
-    .ledger-filters {
-      display: flex;
-      gap: 6px;
-      overflow-x: auto;
-      margin-bottom: 10px;
-      scrollbar-width: none;
-    }
-    .ledger-filters::-webkit-scrollbar { display: none; }
-
     .ledger-list {
-      margin-top: 8px;
+      margin-top: 12px;
       display: flex;
       flex-direction: column;
       gap: 8px;
@@ -554,20 +538,14 @@
       display: flex;
       justify-content: space-between;
       align-items: center;
-      gap: 10px;
-      padding: 10px 12px;
-      border-radius: 12px;
+      padding: 9px 11px;
+      border-radius: 10px;
       background: var(--surface-2);
       font-size: 12px;
-      border: 1px solid var(--border);
     }
 
-    .ledger-title { font-weight: 600; color: var(--text); }
-    .ledger-meta { font-size: 10px; color: var(--muted); margin-top: 2px; }
-    .ledger-amount { white-space: nowrap; font-weight: 700; }
-    .ledger-amount.pos { color: var(--green); }
-    .ledger-amount.neg { color: var(--red); }
-    .ledger-amount.pending { color: var(--gold); }
+    .ledger-amount.pos { color: var(--green); font-weight: 700; }
+    .ledger-amount.neg { color: var(--red); font-weight: 700; }
 
     /* Floating Widget */
     .float-widget {
@@ -628,7 +606,7 @@
       border-radius: 22px;
       padding: 18px;
       position: relative;
-      max-height: 92vh;
+      max-height: 90vh;
       overflow-y: auto;
     }
 
@@ -643,46 +621,7 @@
       background: rgba(255, 255, 255, 0.12);
       color: #fff;
       cursor: pointer;
-      z-index: 2;
     }
-
-    /* KHQR Top-Up Modal Card */
-    .khqr-card {
-      border-radius: 18px;
-      overflow: hidden;
-      background: #ffffff;
-      color: #111827;
-      margin: 8px auto 12px;
-      max-width: 300px;
-      box-shadow: 0 14px 36px rgba(0, 0, 0, 0.45);
-    }
-    .khqr-header {
-      background: #e1232e;
-      color: #fff;
-      font-weight: 800;
-      font-size: 18px;
-      letter-spacing: 1.5px;
-      padding: 12px 16px;
-      text-align: center;
-      position: relative;
-    }
-    .khqr-header::after {
-      content: "";
-      position: absolute;
-      right: 0;
-      bottom: -14px;
-      width: 0;
-      height: 0;
-      border-top: 14px solid #e1232e;
-      border-left: 24px solid transparent;
-    }
-    .khqr-body { padding: 16px 18px 18px; text-align: left; }
-    .khqr-merchant { font-size: 12px; font-weight: 600; color: #374151; letter-spacing: 0.4px; }
-    .khqr-amount { font-size: 26px; font-weight: 800; color: #111827; margin: 2px 0 10px; }
-    .khqr-amount span { font-size: 13px; font-weight: 600; color: #4b5563; }
-    .khqr-divider { border-top: 1.5px dashed #d1d5db; margin: 8px 0 14px; }
-    .khqr-img-wrap { display: flex; justify-content: center; }
-    .khqr-img-wrap img { width: 220px; max-width: 100%; border-radius: 10px; display: block; }
 
     .checkin-pill {
       display: inline-block;
@@ -890,8 +829,8 @@
       </div>
     </div>
     <div class="header-actions">
-      <button class="pill pill-vip" onclick="openTopupModal()">💳 +$5</button>
-      <button class="pill" onclick="switchTab('wallet')">
+      <button class="pill pill-vip" onclick="openCheckin()">👑 VIP</button>
+      <button class="pill" onclick="openCheckin()">
         <svg class="money-svg" width="18" height="12" viewBox="0 0 24 16" fill="none" aria-hidden="true">
           <rect x="1" y="1" width="22" height="14" rx="3" fill="#10b981" stroke="#6ee7b7" stroke-width="1.5"/>
           <circle cx="12" cy="8" r="3.2" fill="#ecfdf5"/>
@@ -942,6 +881,7 @@
         <h3 id="infoTitle" style="margin-top: 0;">ព័ត៌មាន</h3>
         <p id="infoBody" style="color: var(--muted); font-size: 13px; line-height: 1.6;"></p>
         <div id="infoExtra"></div>
+        <button class="btn-gradient" style="width: 100%; margin-top: 10px;" onclick="openCheckin()">📅 បើកប្រតិទិនចុះវត្តមាន ៧ ថ្ងៃ</button>
       </div>
     </section>
   </main>
@@ -971,36 +911,6 @@
         ខកមួយថ្ងៃ ត្រូវចាប់ផ្ដើមពីថ្ងៃទី 1 វិញ
       </div>
       <button class="btn-gradient" style="width: 100%;" id="claimBtn" onclick="claimReward()">ទទួល +$0.02</button>
-    </div>
-  </div>
-
-  <!-- KHQR Top-Up $5.00 Modal -->
-  <div class="modal-backdrop" id="topupModal">
-    <div class="modal-card" style="text-align: center;">
-      <button class="close-btn" onclick="closeTopupModal()">✕</button>
-      <div style="font-size: 15px; font-weight: 700; margin-bottom: 6px;">បញ្ចូលលុយតាម KHQR</div>
-
-      <div class="khqr-card">
-        <div class="khqr-header">KHQR</div>
-        <div class="khqr-body">
-          <div class="khqr-merchant">SOKMEAN KORB</div>
-          <div class="khqr-amount">5.00 <span>USD</span></div>
-          <div class="khqr-divider"></div>
-          <div class="khqr-img-wrap">
-            <img src="/qr-sokmean.png" alt="KHQR SOKMEAN KORB" />
-          </div>
-        </div>
-      </div>
-
-      <div style="font-size: 13px; font-weight: 700; color: var(--pink); margin-bottom: 3px;">● កំពុងរង់ចាំការបង់ប្រាក់</div>
-      <div id="topupTimer" style="font-size: 12px; color: var(--muted); margin-bottom: 8px;">ផុតកំណត់ក្នុង 05:00</div>
-      <div style="font-size: 11px; color: var(--muted); margin-bottom: 12px; line-height: 1.5;">
-        ស្កេន QR ជាមួយកម្មវិធីធនាគាររបស់អ្នក<br/>
-        នៅលើទូរស័ព្ទតែមួយ៖ រក្សាទុករូប QR → បើកកម្មវិធីធនាគារ → ស្កេន → ជ្រើសរូបពី Gallery
-      </div>
-
-      <a href="/qr-sokmean.png" download="AI_Drama_KHQR_5USD.png" class="btn-secondary" style="width:100%; display:inline-block; text-decoration:none; margin-bottom:8px;">⬇ រក្សាទុករូប QR</a>
-      <button class="btn-gradient" id="submitTopupBtn" style="width:100%;" onclick="submitTopupPaid()">✓ ខ្ញុំបានបង់រួចហើយ</button>
     </div>
   </div>
 
@@ -1124,7 +1034,6 @@
 
     let dramas = [];
     let isLoadingDramas = true;
-    let walletFilter = "all";
 
     const rewardCents = [2, 2, 3, 3, 5, 5, 50];
     const storageKey = `ai_drama_state_v3_${userKey}`;
@@ -1136,15 +1045,6 @@
         month: "2-digit",
         day: "2-digit"
       }).format(new Date());
-    }
-
-    function formatTxTime(val) {
-      if (!val) return "";
-      const d = new Date(val);
-      if (isNaN(d.getTime())) return String(val);
-      return d.toLocaleString("km-KH", {
-        month: "short", day: "numeric", hour: "2-digit", minute: "2-digit"
-      });
     }
 
     function loadLocalState() {
@@ -1159,7 +1059,7 @@
           unlocked: raw.unlocked && typeof raw.unlocked === "object" ? raw.unlocked : {},
           lastWatched: raw.lastWatched || null,
           positions: raw.positions && typeof raw.positions === "object" ? raw.positions : {},
-          transactions: Array.isArray(raw.transactions) ? raw.transactions : (Array.isArray(raw.ledger) ? raw.ledger : [])
+          ledger: Array.isArray(raw.ledger) ? raw.ledger : []
         };
       }
       const v2 = JSON.parse(localStorage.getItem("ai_drama_state_v2") || "null");
@@ -1172,7 +1072,7 @@
         unlocked: v2?.unlocked && typeof v2.unlocked === "object" ? v2.unlocked : {},
         lastWatched: v2?.lastWatched || null,
         positions: {},
-        transactions: []
+        ledger: []
       };
     }
 
@@ -1183,17 +1083,14 @@
       return `$${(Math.max(0, Number(cents) || 0) / 100).toFixed(2)}`;
     }
 
-    function pushLocalTx(type, title, deltaCents, status = "completed", id = null) {
-      state.transactions = Array.isArray(state.transactions) ? state.transactions : [];
-      state.transactions.unshift({
-        id: id || `tx_${Date.now()}_${Math.round(Math.random() * 1e4)}`,
-        type,
+    function pushLedger(title, deltaCents) {
+      state.ledger = Array.isArray(state.ledger) ? state.ledger : [];
+      state.ledger.unshift({
         title,
         deltaCents,
-        status,
-        at: new Date().toISOString()
+        at: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })
       });
-      state.transactions = state.transactions.slice(0, 50);
+      state.ledger = state.ledger.slice(0, 20);
     }
 
     function renderInfoTabIfActive() {
@@ -1426,9 +1323,7 @@
         if (!data?.ok) return false;
 
         const prevCents = Number(state.balanceCents) || 0;
-        const serverCents = Number.isFinite(Number(data.balanceCents))
-          ? Number(data.balanceCents)
-          : Math.round((Number(data.balance) || 0) * 100);
+        const serverCents = Math.round((Number(data.balance) || 0) * 100);
         const serverStreak = Number(data.streak);
         const serverClaimed = Boolean(data.claimedToday);
 
@@ -1438,7 +1333,7 @@
 
         const nextCents = Math.max(prevCents, serverCents, streakExpectedCents);
         if (nextCents > prevCents && serverSynced) {
-          pushLocalTx("gift", "ធ្វើសមកាលកម្មរង្វាន់ចុះវត្តមាន", nextCents - prevCents);
+          pushLedger("ធ្វើសមកាលកម្មរង្វាន់ចុះវត្តមាន", nextCents - prevCents);
           showToast(`💰 បានបូក +${formatMoneyFromCents(nextCents - prevCents)} ចូលកាបូប`);
         }
 
@@ -1447,36 +1342,12 @@
           state.streak = serverStreak >= state.streak ? (serverStreak % 7) : state.streak;
         }
         state.claimedToday = serverClaimed || state.lastClaimDay === localDayKey();
-        if (Array.isArray(data.transactions)) {
-          state.transactions = data.transactions;
-        }
         serverSynced = true;
         saveState();
         return true;
       } catch (_) {
         return false;
       }
-    }
-
-    async function syncWalletHistory() {
-      try {
-        const res = await fetch("/api/wallet/history", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ initData: tg?.initData || "", userId: user?.id || null })
-        });
-        if (!res.ok) return;
-        const data = await res.json();
-        if (data?.ok) {
-          if (Number.isFinite(Number(data.balanceCents))) {
-            state.balanceCents = Math.max(Number(state.balanceCents) || 0, Number(data.balanceCents));
-          }
-          if (Array.isArray(data.transactions)) {
-            state.transactions = data.transactions;
-          }
-          saveState();
-        }
-      } catch (_) {}
     }
 
     function renderCheckinModal() {
@@ -1546,20 +1417,14 @@
         const data = await res.json();
         if (data?.ok) {
           const reward = Number(data.rewardCents ?? rewardCents[currentIdx]);
-          const serverBalanceCents = Number.isFinite(Number(data.balanceCents))
-            ? Number(data.balanceCents)
-            : Math.round((Number(data.balance) || 0) * 100);
+          const serverBalanceCents = Math.round((Number(data.balance) || 0) * 100);
           const expectedMinCents = (Number(state.balanceCents) || 0) + reward;
           state.balanceCents = serverBalanceCents >= expectedMinCents ? serverBalanceCents : expectedMinCents;
           state.streak = (Number(data.streak) || currentIdx + 1) % 7;
           state.lastClaimDay = localDayKey();
           state.claimedToday = true;
-          if (Array.isArray(data.transactions)) {
-            state.transactions = data.transactions;
-          } else {
-            pushLocalTx("gift", `រង្វាន់កាដូចុះវត្តមាន (ថ្ងៃទី ${currentIdx + 1})`, reward);
-          }
           serverSynced = true;
+          pushLedger("ចុះវត្តមានប្រចាំថ្ងៃ", reward);
           saveState();
           renderCheckinModal();
           showToast(`🎉 ទទួលបាន +${formatMoneyFromCents(reward)} ដោយជោគជ័យ!`);
@@ -1581,69 +1446,11 @@
       state.lastClaimDay = localDayKey();
       state.claimedToday = true;
       state.streak = (currentIdx + 1) % rewardCents.length;
-      pushLocalTx("gift", "ចុះវត្តមាន (Local Mode)", cents);
+      pushLedger("ចុះវត្តមាន (Local Mode)", cents);
       saveState();
       renderCheckinModal();
       showToast(`🎉 ទទួលបាន +${formatMoneyFromCents(cents)} (Local Mode)`);
       claiming = false;
-    }
-
-    // KHQR Top-Up $5.00 Modal
-    let topupInterval = null;
-    function openTopupModal() {
-      haptic();
-      let left = 300;
-      clearInterval(topupInterval);
-      const renderT = () => {
-        const m = String(Math.floor(left / 60)).padStart(2, "0");
-        const s = String(left % 60).padStart(2, "0");
-        const el = document.getElementById("topupTimer");
-        if (el) el.textContent = left >= 0 ? `ផុតកំណត់ក្នុង ${m}:${s}` : "ផុតកំណត់ហើយ សូមបើកម្ដងទៀត";
-        if (--left < 0) clearInterval(topupInterval);
-      };
-      renderT();
-      topupInterval = setInterval(renderT, 1000);
-      document.getElementById("topupModal").classList.add("open");
-    }
-
-    function closeTopupModal() {
-      clearInterval(topupInterval);
-      document.getElementById("topupModal").classList.remove("open");
-    }
-
-    let submittingTopup = false;
-    async function submitTopupPaid() {
-      if (submittingTopup) return;
-      submittingTopup = true;
-      const btn = document.getElementById("submitTopupBtn");
-      if (btn) btn.disabled = true;
-      haptic();
-      try {
-        const res = await fetch("/api/topup/submit", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ initData: tg?.initData || "", userId: user?.id || null })
-        });
-        const data = await res.json().catch(() => ({}));
-        if (!res.ok || !data?.ok) {
-          showToast(data?.message || "មិនអាចផ្ញើសំណើបានទេ");
-          submittingTopup = false;
-          if (btn) btn.disabled = false;
-          return;
-        }
-        if (Array.isArray(data.transactions)) {
-          state.transactions = data.transactions;
-        } else {
-          pushLocalTx("topup_pending", "បញ្ចូលលុយ $5.00 (រង់ចាំផ្ទៀងផ្ទាត់ KHQR)", 500, "pending", data.txId);
-        }
-        saveState();
-        closeTopupModal();
-        showToast("✅ បានបញ្ជូនសំណើ $5.00 រង់ចាំ Admin អនុម័ត");
-      } catch (_) {
-        showToast("បញ្ហាបណ្ដាញ សូមព្យាយាមម្ដងទៀត");
-      }
-      submittingTopup = false;
-      if (btn) btn.disabled = false;
     }
 
     // Video Player Modal (Multi-Episode + VIP + Resume + Auto-Next + Fullscreen)
@@ -1801,7 +1608,6 @@
             initData: tg?.initData || "",
             userId: user?.id || null,
             dramaId: currentDrama.id,
-            dramaTitle: currentDrama.title,
             ep: currentEp
           })
         });
@@ -1814,19 +1620,13 @@
             if (btn) btn.disabled = false;
             return;
           }
-          if (Number.isFinite(Number(data.balanceCents))) {
-            state.balanceCents = Number(data.balanceCents);
-          } else if (typeof data.balance === "number") {
+          if (typeof data.balance === "number") {
             state.balanceCents = Math.round(data.balance * 100);
           } else {
             state.balanceCents = Math.max(0, state.balanceCents - costCents);
           }
           state.unlocked[`${currentDrama.id}_${currentEp}`] = true;
-          if (Array.isArray(data.transactions)) {
-            state.transactions = data.transactions;
-          } else {
-            pushLocalTx("unlock", `ទិញរឿង ${currentDrama.title} EP ${currentEp}`, -costCents);
-          }
+          pushLedger(`ដោះសោ ${currentDrama.title} EP ${currentEp}`, -costCents);
           saveState();
           renderPlayerState();
           showToast(`🔓 បានដោះសោភាគទី ${currentEp}`);
@@ -1845,7 +1645,7 @@
         haptic();
         state.balanceCents -= costCents;
         state.unlocked[`${currentDrama.id}_${currentEp}`] = true;
-        pushLocalTx("unlock", `ទិញរឿង ${currentDrama.title} EP ${currentEp}`, -costCents);
+        pushLedger(`ដោះសោ ${currentDrama.title} EP ${currentEp}`, -costCents);
         saveState();
         renderPlayerState();
         showToast(`🔓 បានដោះសោភាគទី ${currentEp}`);
@@ -1904,10 +1704,6 @@
             openPlayer(dramaId, epNum);
             return;
           }
-        }
-        if (dramas.some(d => d.id === startParam)) {
-          openPlayer(startParam);
-          return;
         }
       }
       const qs = new URLSearchParams(window.location.search);
@@ -1979,63 +1775,19 @@
     }
 
     // Tabs
-    function setWalletFilter(f) {
-      haptic();
-      walletFilter = f;
-      renderWalletView();
-    }
-
     function renderWalletView() {
-      const title = document.getElementById("infoTitle");
-      const body = document.getElementById("infoBody");
-      const extra = document.getElementById("infoExtra");
-      title.innerHTML = `${moneyIconHTML(false)} កាបូបលុយ`;
-      body.innerHTML = `សមតុល្យបច្ចុប្បន្ន៖ <strong style="color: var(--gold); font-size: 16px;">${formatMoneyFromCents(state.balanceCents)}</strong>`;
-
-      const list = Array.isArray(state.transactions) ? state.transactions : [];
-      const filtered = list.filter(it => {
-        if (walletFilter === "all") return true;
-        if (walletFilter === "gift") return it.type === "gift";
-        if (walletFilter === "unlock") return it.type === "unlock";
-        if (walletFilter === "topup") return it.type === "topup" || it.type === "topup_pending";
-        return true;
-      });
-
-      const txHtml = filtered.length
-        ? filtered.map(it => {
-            const isPending = it.status === "pending" || it.type === "topup_pending";
-            const delta = Number(it.deltaCents) || 0;
-            const amtClass = isPending ? "pending" : (delta >= 0 ? "pos" : "neg");
-            const amtText = isPending
-              ? `⏳ +${formatMoneyFromCents(Math.abs(delta))}`
-              : `${delta >= 0 ? "+" : "-"}${formatMoneyFromCents(Math.abs(delta))}`;
-            const icon = it.type === "gift" ? "🎁 " : it.type === "unlock" ? "🎬 " : "💳 ";
-            return `
-              <div class="ledger-item">
-                <div>
-                  <div class="ledger-title">${icon}${escapeHtml(it.title || "")}</div>
-                  <div class="ledger-meta">${escapeHtml(formatTxTime(it.at || it.time))}${isPending ? " • កំពុងរង់ចាំ Admin" : ""}</div>
-                </div>
-                <div class="ledger-amount ${amtClass}">${amtText}</div>
-              </div>
-            `;
-          }).join("")
-        : `<div class="empty-state" style="padding:18px;">មិនទាន់មានប្រតិបត្តិការក្នុងប្រភេទនេះទេ</div>`;
-
-      extra.innerHTML = `
-        <div class="wallet-actions">
-          <button class="btn-gradient" onclick="openTopupModal()">💳 បញ្ចូលលុយ $5</button>
-          <button class="btn-secondary" onclick="openCheckin()">🎁 ចុះវត្តមាន</button>
-        </div>
-        <div style="font-size:13px; font-weight:700; margin:12px 0 8px;">ប្រវត្តិប្រតិបត្តិការ</div>
-        <div class="ledger-filters">
-          <button class="chip ${walletFilter === "all" ? "active" : ""}" onclick="setWalletFilter('all')">ទាំងអស់</button>
-          <button class="chip ${walletFilter === "gift" ? "active" : ""}" onclick="setWalletFilter('gift')">🎁 កាដូ</button>
-          <button class="chip ${walletFilter === "unlock" ? "active" : ""}" onclick="setWalletFilter('unlock')">🎬 ទិញរឿង</button>
-          <button class="chip ${walletFilter === "topup" ? "active" : ""}" onclick="setWalletFilter('topup')">💳 បញ្ចូលលុយ</button>
-        </div>
-        <div class="ledger-list">${txHtml}</div>
-      `;
+      document.getElementById("infoTitle").textContent = "👛 កាបូបលុយរបស់ខ្ញុំ";
+      document.getElementById("infoBody").textContent =
+        `សមតុល្យបច្ចុប្បន្ន៖ ${formatMoneyFromCents(state.balanceCents)} • ចុះវត្តមានរៀងរាល់ថ្ងៃដើម្បីទទួលរង្វាន់ដល់ $0.50 នៅថ្ងៃទី 7 ។`;
+      const items = Array.isArray(state.ledger) ? state.ledger : [];
+      document.getElementById("infoExtra").innerHTML = items.length
+        ? `<div class="ledger-list">${items.map(it => `
+            <div class="ledger-item">
+              <span>${escapeHtml(it.title)} <span style="color:var(--muted);">(${escapeHtml(it.at || "")})</span></span>
+              <span class="ledger-amount ${it.deltaCents >= 0 ? "pos" : "neg"}">${it.deltaCents >= 0 ? "+" : "-"}${formatMoneyFromCents(Math.abs(it.deltaCents))}</span>
+            </div>
+          `).join("")}</div>`
+        : `<div style="color:var(--muted);font-size:12px;margin-top:8px;">មិនទាន់មានប្រវត្តិប្រតិបត្តិការទេ</div>`;
     }
 
     function renderProfileView() {
@@ -2044,14 +1796,7 @@
         user
           ? `ឈ្មោះ៖ ${user.first_name} ${user.last_name || ""} • Telegram ID: ${user.id}`
           : "កំពុងប្រើប្រាស់ក្នុង Test Mode (មិនទាន់មាន Telegram initData)។";
-      document.getElementById("infoExtra").innerHTML = `
-        <div style="font-size: 13px; color: var(--muted); line-height: 1.9; margin-bottom: 10px;">
-          • រឿងដែលបានរក្សាទុក៖ <strong style="color:#fff">${state.favorites.length}</strong><br>
-          • ភាគដែលបានដោះសោ៖ <strong style="color:#fff">${Object.keys(state.unlocked).length}</strong><br>
-          • សមតុល្យ៖ <strong style="color:var(--gold)">${formatMoneyFromCents(state.balanceCents)}</strong>
-        </div>
-        <button class="btn-gradient" style="width: 100%;" onclick="openCheckin()">📅 បើកប្រតិទិនចុះវត្តមាន ៧ ថ្ងៃ</button>
-      `;
+      document.getElementById("infoExtra").innerHTML = "";
     }
 
     function switchTab(tab) {
@@ -2065,7 +1810,7 @@
       document.getElementById("tab-info").style.display = (tab === "wallet" || tab === "profile") ? "block" : "none";
 
       if (tab === "library") renderLibrary();
-      if (tab === "wallet") { renderWalletView(); syncWalletHistory(); }
+      if (tab === "wallet") renderWalletView();
       if (tab === "profile") renderProfileView();
     }
 
@@ -2092,7 +1837,6 @@
     }
 
     document.getElementById("checkinModal").addEventListener("click", (e) => { if (e.target.id === "checkinModal") closeCheckin(); });
-    document.getElementById("topupModal").addEventListener("click", (e) => { if (e.target.id === "topupModal") closeTopupModal(); });
     document.getElementById("playerModal").addEventListener("click", (e) => { if (e.target.id === "playerModal") closePlayer(); });
 
     saveState();
