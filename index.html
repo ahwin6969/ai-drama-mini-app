@@ -924,31 +924,51 @@
     }
 
     const user = tg?.initDataUnsafe?.user;
+    const userKey = user?.id ? `tg_${user.id}` : "guest";
     document.getElementById("userSub").textContent = user
       ? `${user.first_name} • ID: ${user.id}`
       : "Test Mode";
 
     let dramas = [];
 
-    const rewards = [0.02, 0.02, 0.03, 0.03, 0.05, 0.05, 0.50];
-    const todayStr = new Date().toDateString();
+    // [UPDATED] Cents-based rewards + user-scoped local state + server sync support
+    const rewardCents = [2, 2, 3, 3, 5, 5, 50];
+    const storageKey = `ai_drama_state_v3_${userKey}`;
 
-    let state = JSON.parse(localStorage.getItem("ai_drama_state_v2") || "null") || {
-      balance: 0.0,
-      dayIndex: 0,
-      lastClaimDate: "",
-      favorites: [],
-      unlocked: {},
-      lastWatched: null
-    };
+    function localDayKey() {
+      const d = new Date();
+      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+    }
+
+    function loadLocalState() {
+      const raw = JSON.parse(localStorage.getItem(storageKey) || "null");
+      if (raw && typeof raw.balanceCents === "number") return raw;
+      const v2 = JSON.parse(localStorage.getItem("ai_drama_state_v2") || "null");
+      return {
+        balanceCents: v2 ? Math.round((Number(v2.balance) || 0) * 100) : 0,
+        streak: v2 ? (Number(v2.dayIndex) || 0) % 7 : 0,
+        lastClaimDay: "",
+        claimedToday: false,
+        favorites: Array.isArray(v2?.favorites) ? v2.favorites : [],
+        unlocked: v2?.unlocked && typeof v2.unlocked === "object" ? v2.unlocked : {},
+        lastWatched: v2?.lastWatched || null
+      };
+    }
+
+    let state = loadLocalState();
+    let serverSynced = false;
+
+    function formatMoneyFromCents(cents) {
+      return `$${(Math.max(0, Number(cents) || 0) / 100).toFixed(2)}`;
+    }
 
     function saveState() {
-      localStorage.setItem("ai_drama_state_v2", JSON.stringify(state));
-      document.getElementById("coinBtn").textContent = `$${state.balance.toFixed(2)}`;
+      localStorage.setItem(storageKey, JSON.stringify(state));
+      document.getElementById("coinBtn").textContent = formatMoneyFromCents(state.balanceCents);
     }
 
     function isClaimedToday() {
-      return state.lastClaimDate === todayStr;
+      return serverSynced ? Boolean(state.claimedToday) : state.lastClaimDay === localDayKey();
     }
 
     function getBgStyle(d) {
@@ -1118,21 +1138,41 @@
     }
 
     // Daily Check-in
-    function openCheckin() {
-      haptic();
+    async function syncCheckinFromServer() {
+      try {
+        const res = await fetch("/api/checkin/status", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ initData: tg?.initData || "", userId: user?.id || null })
+        });
+        if (!res.ok) return false;
+        const data = await res.json();
+        if (!data?.ok) return false;
+        state.balanceCents = Math.round((Number(data.balance) || 0) * 100);
+        state.streak = Number(data.streak) || 0;
+        state.claimedToday = Boolean(data.claimedToday);
+        serverSynced = true;
+        saveState();
+        return true;
+      } catch (_) {
+        return false;
+      }
+    }
+
+    function renderCheckinModal() {
       const claimed = isClaimedToday();
-      const currentIdx = state.dayIndex % rewards.length;
+      const currentIdx = Math.max(0, Math.min(6, Number(state.streak) || 0));
       document.getElementById("streakHeading").textContent = `ថ្ងៃទី ${currentIdx + 1} នៃ 7`;
 
       const grid = document.getElementById("daysGrid");
-      grid.innerHTML = rewards.map((amt, idx) => {
+      grid.innerHTML = rewardCents.map((cents, idx) => {
         const isDone = idx < currentIdx || (idx === currentIdx && claimed);
         const isToday = idx === currentIdx && !claimed;
         return `
           <div class="day-box ${idx === 6 ? "day-7" : ""} ${isDone ? "claimed" : ""} ${isToday ? "today" : ""}">
             <div style="color: var(--muted);">${idx === 6 ? "ធំជាងគេ • ថ្ងៃទី 7" : `ថ្ងៃទី ${idx + 1}`}</div>
             <div style="font-size: 16px; margin: 4px 0;">${idx === 6 ? "🎁" : "🪙"}</div>
-            <div style="color: var(--gold); font-weight: 700;">$${amt.toFixed(2)}</div>
+            <div style="color: var(--gold); font-weight: 700;">${formatMoneyFromCents(cents)}</div>
             <div style="font-size: 10px; color: var(--green);">${isDone ? "✓ បានទទួល" : ""}</div>
           </div>
         `;
@@ -1143,9 +1183,15 @@
         btn.textContent = "បានទទួលរង្វាន់ថ្ងៃនេះរួចហើយ";
         btn.disabled = true;
       } else {
-        btn.textContent = `ទទួល +$${rewards[currentIdx].toFixed(2)}`;
+        btn.textContent = `ទទួល +${formatMoneyFromCents(rewardCents[currentIdx])}`;
         btn.disabled = false;
       }
+    }
+
+    async function openCheckin() {
+      haptic();
+      await syncCheckinFromServer();
+      renderCheckinModal();
       document.getElementById("checkinModal").classList.add("open");
     }
 
@@ -1153,17 +1199,45 @@
       document.getElementById("checkinModal").classList.remove("open");
     }
 
-    function claimReward() {
-      if (isClaimedToday()) return;
+    let claiming = false;
+    async function claimReward() {
+      if (claiming || isClaimedToday()) return;
+      claiming = true;
+      document.getElementById("claimBtn").disabled = true;
       haptic();
-      const currentIdx = state.dayIndex % rewards.length;
-      const amt = rewards[currentIdx];
-      state.balance += amt;
-      state.lastClaimDate = todayStr;
-      state.dayIndex = (currentIdx + 1) % rewards.length;
+
+      try {
+        const res = await fetch("/api/checkin/claim", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ initData: tg?.initData || "", userId: user?.id || null })
+        });
+        if (res.ok) {
+          const data = await res.json();
+          if (data?.ok) {
+            state.balanceCents = Math.round((Number(data.balance) || 0) * 100);
+            state.streak = Number(data.streak) || 0;
+            state.claimedToday = true;
+            serverSynced = true;
+            saveState();
+            renderCheckinModal();
+            showToast(`🎉 ទទួលបាន +${formatMoneyFromCents(data.rewardCents ?? rewardCents[0])} ដោយជោគជ័យ!`);
+            claiming = false;
+            return;
+          }
+        }
+      } catch (_) {}
+
+      const currentIdx = Math.max(0, Math.min(6, Number(state.streak) || 0));
+      const cents = rewardCents[currentIdx];
+      state.balanceCents += cents;
+      state.lastClaimDay = localDayKey();
+      state.claimedToday = true;
+      state.streak = (currentIdx + 1) % rewardCents.length;
       saveState();
-      openCheckin();
-      showToast(`🎉 ទទួលបាន +$${amt.toFixed(2)} ដោយជោគជ័យ!`);
+      renderCheckinModal();
+      showToast(`🎉 ទទួលបាន +${formatMoneyFromCents(cents)} (Local Mode)`);
+      claiming = false;
     }
 
     // Video Player Modal (Multi-Episode + VIP + Fullscreen)
@@ -1252,13 +1326,13 @@
 
     function unlockEp() {
       if (!currentDrama) return;
-      const cost = 0.05;
-      if (state.balance < cost) {
+      const costCents = 5;
+      if (state.balanceCents < costCents) {
         showToast("សមតុល្យមិនគ្រប់គ្រាន់ទេ! ចុះវត្តមានដើម្បីទទួលបន្ថែម");
         return;
       }
       haptic();
-      state.balance -= cost;
+      state.balanceCents -= costCents;
       state.unlocked[`${currentDrama.id}_${currentEp}`] = true;
       saveState();
       renderPlayerState();
@@ -1331,7 +1405,7 @@
       if (tab === "wallet") {
         document.getElementById("infoTitle").textContent = "👛 កាបូបលុយរបស់ខ្ញុំ";
         document.getElementById("infoBody").textContent =
-          `សមតុល្យបច្ចុប្បន្ន៖ $${state.balance.toFixed(2)} • ចុះវត្តមានរៀងរាល់ថ្ងៃដើម្បីទទួលរង្វាន់ដល់ $0.50 នៅថ្ងៃទី 7 ។`;
+          `សមតុល្យបច្ចុប្បន្ន៖ ${formatMoneyFromCents(state.balanceCents)} • ចុះវត្តមានរៀងរាល់ថ្ងៃដើម្បីទទួលរង្វាន់ដល់ $0.50 នៅថ្ងៃទី 7 ។`;
       }
       if (tab === "profile") {
         document.getElementById("infoTitle").textContent = "👤 ព័ត៌មានគណនី";
@@ -1360,6 +1434,7 @@
     }
 
     saveState();
+    syncCheckinFromServer();
     loadDramas();
   </script>
 </body>
