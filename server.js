@@ -327,15 +327,21 @@ async function pollTelegramUpdates() {
         lastUpdateId = update.update_id;
         const msg = update.message;
         if (msg && msg.text === "/start") {
+          const firstName = msg.from?.first_name || "មិត្ត";
           const hasHttps =
             MINI_APP_URL.startsWith("https://") && !MINI_APP_URL.includes("YOUR-TUNNEL-URL");
           await sendTelegramMessage(
             msg.chat.id,
             hasHttps
-              ? "🎬 សូមស្វាគមន៍មកកាន់ AI_Drama! ចុចប៊ូតុងខាងក្រោមដើម្បីបើក Mini App៖"
-              : "🎬 សូមស្វាគមន៍មកកាន់ AI_Drama!",
+              ? `🎬 សូមស្វាគមន៍ ${firstName} មកកាន់ AI_Drama!\n\n` +
+                  `👉 សូមចុចប៊ូតុង «AI_Drama» ខាងក្រោម ឬប៊ូតុង Menu «AI_Drama» នៅជិតប្រអប់សារ ដើម្បីចូលមើលរឿងភាគ និងទទួលរង្វាន់ប្រចាំថ្ងៃ។`
+              : `🎬 សូមស្វាគមន៍ ${firstName} មកកាន់ AI_Drama!`,
             hasHttps
-              ? { inline_keyboard: [[{ text: "🎬 បើក AI_Drama", web_app: { url: MINI_APP_URL } }]] }
+              ? {
+                  inline_keyboard: [
+                    [{ text: "🎬 AI_Drama • ចូលមើលរឿង", web_app: { url: MINI_APP_URL } }],
+                  ],
+                }
               : null
           );
         }
