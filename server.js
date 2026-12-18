@@ -31,7 +31,9 @@ const DEFAULT_LOGO_FILE = path.join(__dirname, "logo.png");
 [BASE_DATA_DIR, UPLOADS_DIR, POSTERS_DIR].forEach((dir) => {
   if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
 });
-if (!fs.existsSync(DATA_FILE)) fs.writeFileSync(DATA_FILE, JSON.stringify([], null, 2));
+if (!fs.existsSync(DATA_FILE)) {
+  fs.writeFileSync(DATA_FILE, JSON.stringify([], null, 2));
+}
 if (!fs.existsSync(LOGO_FILE) && fs.existsSync(DEFAULT_LOGO_FILE)) {
   try {
     fs.copyFileSync(DEFAULT_LOGO_FILE, LOGO_FILE);
@@ -71,7 +73,7 @@ const uploadMedia = multer({
 
 const logoStorage = multer.diskStorage({
   destination: (_, __, cb) => cb(null, BASE_DATA_DIR),
-  filename: (_, __, cb) => cb(null, "logo.png"),
+  filename: (_, __, cb) => cb(null, `logo-upload-${Date.now()}-${Math.round(Math.random() * 1e6)}.png`),
 });
 
 const uploadLogo = multer({
@@ -94,7 +96,7 @@ app.get("/logo.png", (_, res) => {
   return res.status(404).end();
 });
 
-app.use(express.static(__dirname));
+app.use(express.static(__dirname, { index: false }));
 app.use("/uploads", express.static(UPLOADS_DIR));
 
 function readDramas() {
@@ -107,7 +109,9 @@ function readDramas() {
 }
 
 function writeDramas(list) {
-  fs.writeFileSync(DATA_FILE, JSON.stringify(list, null, 2));
+  const tmpFile = `${DATA_FILE}.tmp`;
+  fs.writeFileSync(tmpFile, JSON.stringify(list, null, 2));
+  fs.renameSync(tmpFile, DATA_FILE);
 }
 
 function isPathInside(parent, target) {
@@ -129,8 +133,12 @@ function removeFileIfExists(relativeUrl) {
   }
 }
 
+function getProvidedKey(req) {
+  return req.body?.adminKey || req.headers["x-admin-key"];
+}
+
 function checkKey(req, res) {
-  const key = req.body?.adminKey || req.headers["x-admin-key"];
+  const key = getProvidedKey(req);
   if (!key || String(key).trim() !== SECRET_KEY) {
     res.status(403).json({ ok: false, message: "កូដសម្ងាត់ Admin មិនត្រឹមត្រូវទេ!" });
     return false;
@@ -138,16 +146,29 @@ function checkKey(req, res) {
   return true;
 }
 
+async function fetchWithTimeout(url, options = {}, timeoutMs = 15000) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    return await fetch(url, { ...options, signal: controller.signal });
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 async function sendTelegramMessage(chatId, text, replyMarkup = null) {
   if (!BOT_TOKEN.includes(":") || !chatId) return;
   try {
     const payload = { chat_id: chatId, text };
     if (replyMarkup) payload.reply_markup = replyMarkup;
-    await fetch(`https://api.telegram.org/bot${BOT_TOKEN}/sendMessage`, {
+    const res = await fetchWithTimeout(`https://api.telegram.org/bot${BOT_TOKEN}/sendMessage`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(payload),
     });
+    if (!res.ok) {
+      console.error("Telegram sendMessage HTTP error:", res.status);
+    }
   } catch (err) {
     console.error("Telegram error:", err.message);
   }
@@ -156,7 +177,7 @@ async function sendTelegramMessage(chatId, text, replyMarkup = null) {
 async function syncMenuButton() {
   if (!BOT_TOKEN.includes(":") || !MINI_APP_URL.startsWith("https://")) return;
   try {
-    await fetch(`https://api.telegram.org/bot${BOT_TOKEN}/setChatMenuButton`, {
+    const res = await fetchWithTimeout(`https://api.telegram.org/bot${BOT_TOKEN}/setChatMenuButton`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
@@ -167,6 +188,9 @@ async function syncMenuButton() {
         },
       }),
     });
+    if (!res.ok) {
+      console.error("setChatMenuButton HTTP error:", res.status);
+    }
   } catch (_) {}
 }
 
@@ -310,8 +334,24 @@ app.delete("/api/admin/dramas/:id", (req, res) => {
 });
 
 app.post("/api/admin/logo", uploadLogo.single("logo"), (req, res) => {
-  if (!checkKey(req, res)) return;
-  if (!req.file) return res.status(400).json({ ok: false, message: "សូមជ្រើសរើសរូបភាព!" });
+  const uploaded = req.file;
+  if (!checkKey(req, res)) {
+    if (uploaded?.path && fs.existsSync(uploaded.path)) {
+      try { fs.unlinkSync(uploaded.path); } catch (_) {}
+    }
+    return;
+  }
+  if (!uploaded) {
+    return res.status(400).json({ ok: false, message: "សូមជ្រើសរើសរូបភាព!" });
+  }
+
+  try {
+    fs.renameSync(uploaded.path, LOGO_FILE);
+  } catch (err) {
+    try { fs.unlinkSync(uploaded.path); } catch (_) {}
+    return res.status(500).json({ ok: false, message: "មិនអាចរក្សាទុក Logo បានទេ" });
+  }
+
   res.json({ ok: true, logoUrl: `/logo.png?t=${Date.now()}` });
 });
 
@@ -333,15 +373,19 @@ let lastUpdateId = 0;
 async function clearWebhookOnce() {
   if (!BOT_TOKEN.includes(":")) return;
   try {
-    await fetch(`https://api.telegram.org/bot${BOT_TOKEN}/deleteWebhook?drop_pending_updates=false`);
+    await fetchWithTimeout(
+      `https://api.telegram.org/bot${BOT_TOKEN}/deleteWebhook?drop_pending_updates=false`
+    );
   } catch (_) {}
 }
 
 async function pollTelegramUpdates() {
   if (!BOT_TOKEN.includes(":")) return;
   try {
-    const res = await fetch(
-      `https://api.telegram.org/bot${BOT_TOKEN}/getUpdates?offset=${lastUpdateId + 1}&timeout=10`
+    const res = await fetchWithTimeout(
+      `https://api.telegram.org/bot${BOT_TOKEN}/getUpdates?offset=${lastUpdateId + 1}&timeout=10`,
+      {},
+      20000
     );
     const data = await res.json();
     if (data.ok && Array.isArray(data.result)) {
@@ -383,3 +427,4 @@ app.listen(PORT, async () => {
   await syncMenuButton();
   pollTelegramUpdates();
 });
+```[cite: 13]
