@@ -884,6 +884,22 @@
       try { tg?.HapticFeedback?.impactOccurred("light"); } catch (_) {}
     }
 
+    function escapeHtml(s) {
+      return String(s ?? "").replace(/[&<>"']/g, c => ({
+        "&": "&amp;",
+        "<": "&lt;",
+        ">": "&gt;",
+        '"': "&quot;",
+        "'": "&#39;"
+      }[c]));
+    }
+
+    function isSafeMediaUrl(url) {
+      if (!url || typeof url !== "string") return false;
+      const u = url.trim();
+      return u.startsWith("/uploads/") || u.startsWith("https://");
+    }
+
     let toastTimer;
     function showToast(msg) {
       const el = document.getElementById("toast");
@@ -923,10 +939,10 @@
     }
 
     function getBgStyle(d) {
-      if (d.posterUrl) {
-        return `background-image: url('${d.posterUrl}'); background-size: cover; background-position: center;`;
+      if (isSafeMediaUrl(d.posterUrl)) {
+        return `background-image: url('${escapeHtml(d.posterUrl)}'); background-size: cover; background-position: center;`;
       }
-      return `background: ${d.grad || "linear-gradient(135deg, #271b42, #110d1f)"};`;
+      return `background: ${escapeHtml(d.grad || "linear-gradient(135deg, #271b42, #110d1f)")};`;
     }
 
     // Hero Slider
@@ -957,15 +973,15 @@
         <div class="hero-slide ${i === activeSlide ? "active" : ""}" style="${getBgStyle(h)}">
           <div class="hero-overlay"></div>
           <div class="hero-content">
-            <span class="lang-badge">🎙 ${h.cat || "និយាយខ្មែរ"}</span>
-            <h2 class="hero-title">${h.title}</h2>
+            <span class="lang-badge">🎙 ${escapeHtml(h.cat || "និយាយខ្មែរ")}</span>
+            <h2 class="hero-title">${escapeHtml(h.title)}</h2>
             <div class="hero-meta">
-              <span style="color: var(--gold); font-weight: 700;">⭐ ${h.rating || "9.2"}</span>
-              <span>${h.totalEps || 1} ភាគ</span>
+              <span style="color: var(--gold); font-weight: 700;">⭐ ${escapeHtml(h.rating || "9.2")}</span>
+              <span>${Number(h.totalEps) || 1} ភាគ</span>
               <span class="meta-tag">AI Drama</span>
             </div>
             <div class="hero-actions">
-              <button class="btn-gradient" onclick="openPlayer('${h.id}')">▶ មើលឥឡូវ</button>
+              <button class="btn-gradient" onclick="openPlayer('${escapeHtml(h.id)}')">▶ មើលឥឡូវ</button>
               <span class="free-note">2 ភាគដំបូងឥតគិតថ្លៃ</span>
             </div>
           </div>
@@ -1003,13 +1019,13 @@
         box.innerHTML = "";
         return;
       }
-      const ep = state.lastWatched.ep;
       const total = Math.max(1, Number(d.totalEps) || 1);
+      const ep = Math.min(total, Math.max(1, Number(state.lastWatched.ep) || 1));
       const pct = Math.min(100, Math.round((ep / total) * 100));
       box.innerHTML = `
-        <div class="continue-card" onclick="openPlayer('${d.id}', ${ep})">
+        <div class="continue-card" onclick="openPlayer('${escapeHtml(d.id)}', ${ep})">
           <div class="continue-info">
-            <div class="continue-title">▶ មើលបន្ត៖ ${d.title}</div>
+            <div class="continue-title">▶ មើលបន្ត៖ ${escapeHtml(d.title)}</div>
             <div class="continue-sub">ភាគ ${ep} / ${total} (${pct}%)</div>
             <div class="progress-bar"><div class="progress-fill" style="width:${pct}%"></div></div>
           </div>
@@ -1048,17 +1064,17 @@
     function cardHTML(d) {
       const saved = state.favorites.includes(d.id);
       return `
-        <div class="drama-card" onclick="openPlayer('${d.id}')">
+        <div class="drama-card" onclick="openPlayer('${escapeHtml(d.id)}')">
           <div class="thumb" style="${getBgStyle(d)}">
             <div class="thumb-overlay"></div>
-            <button class="fav-btn ${saved ? "saved" : ""}" onclick="toggleFav(event, '${d.id}')">${saved ? "♥" : "♡"}</button>
+            <button class="fav-btn ${saved ? "saved" : ""}" onclick="toggleFav(event, '${escapeHtml(d.id)}')">${saved ? "♥" : "♡"}</button>
             <div class="thumb-play">▶</div>
-            <span class="thumb-badge">${d.cat || "និយាយខ្មែរ"}</span>
-            <span class="thumb-badge" style="color: var(--gold);">⭐ ${d.rating || "9.2"}</span>
+            <span class="thumb-badge">${escapeHtml(d.cat || "និយាយខ្មែរ")}</span>
+            <span class="thumb-badge" style="color: var(--gold);">⭐ ${escapeHtml(d.rating || "9.2")}</span>
           </div>
           <div class="drama-body">
-            <div class="drama-title">${d.title}</div>
-            <div class="drama-sub">${d.totalEps || 1} ភាគ • 2 ភាគឥតគិតថ្លៃ</div>
+            <div class="drama-title">${escapeHtml(d.title)}</div>
+            <div class="drama-sub">${Number(d.totalEps) || 1} ភាគ • 2 ភាគឥតគិតថ្លៃ</div>
           </div>
         </div>
       `;
@@ -1158,9 +1174,10 @@
       haptic();
       currentDrama = dramas.find(d => d.id === dramaId);
       if (!currentDrama) return;
-      currentEp = startEp;
+      const total = Math.max(1, Number(currentDrama.totalEps) || 1);
+      currentEp = Math.min(total, Math.max(1, Number(startEp) || 1));
       document.getElementById("playerTitle").textContent = currentDrama.title;
-      document.getElementById("playerMeta").textContent = `${currentDrama.totalEps || 1} ភាគ • ⭐ ${currentDrama.rating || "9.2"} • ${currentDrama.cat || "និយាយខ្មែរ"}`;
+      document.getElementById("playerMeta").textContent = `${total} ភាគ • ⭐ ${currentDrama.rating || "9.2"} • ${currentDrama.cat || "និយាយខ្មែរ"}`;
       renderPlayerState();
       document.getElementById("playerModal").classList.add("open");
     }
@@ -1181,11 +1198,11 @@
             <button class="btn-gradient" onclick="unlockEp()">🔓 ដោះសោ ($0.05)</button>
           </div>
         `;
-      } else if (epUrl) {
+      } else if (isSafeMediaUrl(epUrl)) {
         state.lastWatched = { dramaId: currentDrama.id, ep: currentEp };
         saveState();
         renderContinueWatching();
-        screen.innerHTML = `<video src="${epUrl}" controls autoplay playsinline></video>`;
+        screen.innerHTML = `<video src="${escapeHtml(epUrl)}" controls autoplay playsinline></video>`;
       } else {
         screen.innerHTML = `<div>មិនទាន់មានវីដេអូសម្រាប់ភាគទី ${currentEp} ទេ</div>`;
       }
@@ -1270,6 +1287,12 @@
         } catch (__) {}
       }
     }
+
+    document.addEventListener("fullscreenchange", () => {
+      if (!document.fullscreenElement) {
+        document.getElementById("playerScreen")?.classList.remove("pseudo-fullscreen");
+      }
+    });
 
     function closePlayer() {
       exitPseudoFullscreen();
