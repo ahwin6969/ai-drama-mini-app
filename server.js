@@ -8,17 +8,26 @@ const PORT = process.env.PORT || 3000;
 
 const BOT_TOKEN = process.env.BOT_TOKEN || "9265952114:AAFXT6Akcg1mb1lHuVVkxTLdFAvJe16AVaY";
 const ADMIN_CHAT_ID = process.env.ADMIN_CHAT_ID || "7649619488";
-const MINI_APP_URL = process.env.MINI_APP_URL || "https://YOUR-TUNNEL-URL.trycloudflare.com";
-const SECRET_KEY = process.env.ADMIN_KEY || "aidrama2026";
+const MINI_APP_URL = process.env.MINI_APP_URL || "https://ai-drama-mini-app.onrender.com";
+const SECRET_KEY = process.env.ADMIN_KEY || "6236";
 
-const UPLOADS_DIR = path.join(__dirname, "uploads");
+// ប្រើ /var/data បើមានកំណត់ក្នុង DATA_DIR ដើម្បីរក្សាទិន្នន័យកុំឱ្យបាត់ពេល Deploy ថ្មី
+const BASE_DATA_DIR = process.env.DATA_DIR || __dirname;
+const UPLOADS_DIR = path.join(BASE_DATA_DIR, "uploads");
 const POSTERS_DIR = path.join(UPLOADS_DIR, "posters");
-const DATA_FILE = path.join(__dirname, "dramas.json");
+const DATA_FILE = path.join(BASE_DATA_DIR, "dramas.json");
+const LOGO_FILE = path.join(BASE_DATA_DIR, "logo.png");
+const DEFAULT_LOGO_FILE = path.join(__dirname, "logo.png");
 
-[UPLOADS_DIR, POSTERS_DIR].forEach((dir) => {
+[BASE_DATA_DIR, UPLOADS_DIR, POSTERS_DIR].forEach((dir) => {
   if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
 });
 if (!fs.existsSync(DATA_FILE)) fs.writeFileSync(DATA_FILE, JSON.stringify([], null, 2));
+if (!fs.existsSync(LOGO_FILE) && fs.existsSync(DEFAULT_LOGO_FILE)) {
+  try {
+    fs.copyFileSync(DEFAULT_LOGO_FILE, LOGO_FILE);
+  } catch (_) {}
+}
 
 const ALLOWED_VIDEO_EXT = [".mp4", ".mov", ".webm", ".mkv"];
 const ALLOWED_IMG_EXT = [".png", ".jpg", ".jpeg", ".webp"];
@@ -29,14 +38,16 @@ const mediaStorage = multer.diskStorage({
     cb(null, file.fieldname === "poster" ? POSTERS_DIR : UPLOADS_DIR);
   },
   filename: (_, file, cb) => {
-    const ext = path.extname(file.originalname).toLowerCase() || (file.fieldname === "poster" ? ".jpg" : ".mp4");
+    const ext =
+      path.extname(file.originalname).toLowerCase() ||
+      (file.fieldname === "poster" ? ".jpg" : ".mp4");
     cb(null, `${Date.now()}-${Math.round(Math.random() * 1e6)}${ext}`);
   },
 });
 
 const uploadMedia = multer({
   storage: mediaStorage,
-  limits: { fileSize: 250 * 1024 * 1024 }, // អតិបរមា 250MB
+  limits: { fileSize: 1500 * 1024 * 1024 }, // អតិបរមា 1500MB
   fileFilter: (_, file, cb) => {
     const ext = path.extname(file.originalname).toLowerCase();
     if (file.fieldname === "poster") {
@@ -52,7 +63,7 @@ const uploadMedia = multer({
 
 // Multer storage សម្រាប់ Logo / Profile
 const logoStorage = multer.diskStorage({
-  destination: (_, __, cb) => cb(null, __dirname),
+  destination: (_, __, cb) => cb(null, BASE_DATA_DIR),
   filename: (_, __, cb) => cb(null, "logo.png"),
 });
 
@@ -67,7 +78,20 @@ const uploadLogo = multer({
   },
 });
 
-app.use(express.json());
+app.use(express.json({ limit: "20mb" }));
+app.use(express.urlencoded({ extended: true, limit: "20mb" }));
+
+// បម្រើ logo.png ពី DATA_DIR ជាមុន បើគ្មានទើបយកពី __dirname
+app.get("/logo.png", (_, res) => {
+  if (fs.existsSync(LOGO_FILE)) {
+    return res.sendFile(LOGO_FILE);
+  }
+  if (fs.existsSync(DEFAULT_LOGO_FILE)) {
+    return res.sendFile(DEFAULT_LOGO_FILE);
+  }
+  return res.status(404).end();
+});
+
 app.use(express.static(__dirname));
 app.use("/uploads", express.static(UPLOADS_DIR));
 
@@ -85,9 +109,17 @@ function writeDramas(list) {
 
 function removeFileIfExists(relativeUrl) {
   if (!relativeUrl) return;
-  const fullPath = path.join(__dirname, relativeUrl.replace(/^\//, ""));
-  if (fs.existsSync(fullPath)) {
-    try { fs.unlinkSync(fullPath); } catch (_) {}
+  const cleanRel = relativeUrl.replace(/^\/+/, "");
+  const candidatePaths = [
+    path.join(BASE_DATA_DIR, cleanRel),
+    path.join(__dirname, cleanRel),
+  ];
+  for (const fullPath of candidatePaths) {
+    if (fs.existsSync(fullPath)) {
+      try {
+        fs.unlinkSync(fullPath);
+      } catch (_) {}
+    }
   }
 }
 
@@ -116,7 +148,7 @@ async function sendTelegramMessage(chatId, text, replyMarkup = null) {
 }
 
 // Health Check (សម្រាប់ Hosting / Render)
-app.get("/health", (_, res) => res.json({ ok: true, status: "running" }));
+app.get("/health", (_, res) => res.json({ ok: true, status: "running", dataDir: BASE_DATA_DIR }));
 
 // 1. ទាញបញ្ជីរឿងទាំងអស់
 app.get("/api/dramas", (_, res) => {
@@ -144,7 +176,9 @@ app.post(
     if (!title || !cat || !videoFile) {
       if (videoFile) removeFileIfExists(`/uploads/${videoFile.filename}`);
       if (posterFile) removeFileIfExists(`/uploads/posters/${posterFile.filename}`);
-      return res.status(400).json({ ok: false, message: "សូមបំពេញចំណងជើង ប្រភេទ និងជ្រើសរើសវីដេអូ!" });
+      return res
+        .status(400)
+        .json({ ok: false, message: "សូមបំពេញចំណងជើង ប្រភេទ និងជ្រើសរើសវីដេអូ!" });
     }
 
     const list = readDramas();
@@ -265,9 +299,15 @@ app.post("/api/admin/logo", uploadLogo.single("logo"), (req, res) => {
   res.json({ ok: true, logoUrl: `/logo.png?t=${Date.now()}` });
 });
 
-// Global Error Handler (ការពារ Server ពីការ crash)
+// Global Error Handler (ការពារ Server ពីការ crash និងបង្ហាញមូលហេតុ File ធំ)
 app.use((err, req, res, next) => {
   if (err) {
+    if (err.code === "LIMIT_FILE_SIZE") {
+      return res.status(413).json({
+        ok: false,
+        message: "File មានទំហំធំពេក! កម្រិតអតិបរមាគឺ 1500MB។",
+      });
+    }
     return res.status(400).json({ ok: false, message: err.message || "មានបញ្ហាក្នុងការដំណើរការ" });
   }
   next();
@@ -278,14 +318,17 @@ let lastUpdateId = 0;
 async function pollTelegramUpdates() {
   if (!BOT_TOKEN.includes(":")) return;
   try {
-    const res = await fetch(`https://api.telegram.org/bot${BOT_TOKEN}/getUpdates?offset=${lastUpdateId + 1}&timeout=10`);
+    const res = await fetch(
+      `https://api.telegram.org/bot${BOT_TOKEN}/getUpdates?offset=${lastUpdateId + 1}&timeout=10`
+    );
     const data = await res.json();
     if (data.ok && Array.isArray(data.result)) {
       for (const update of data.result) {
         lastUpdateId = update.update_id;
         const msg = update.message;
         if (msg && msg.text === "/start") {
-          const hasHttps = MINI_APP_URL.startsWith("https://") && !MINI_APP_URL.includes("YOUR-TUNNEL-URL");
+          const hasHttps =
+            MINI_APP_URL.startsWith("https://") && !MINI_APP_URL.includes("YOUR-TUNNEL-URL");
           await sendTelegramMessage(
             msg.chat.id,
             hasHttps
@@ -307,5 +350,6 @@ async function pollTelegramUpdates() {
 app.listen(PORT, () => {
   console.log(`Server: http://localhost:${PORT}`);
   console.log(`Admin Panel: http://localhost:${PORT}/admin.html`);
+  console.log(`Data Dir: ${BASE_DATA_DIR}`);
   pollTelegramUpdates();
 });
