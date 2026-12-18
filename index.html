@@ -1,0 +1,1264 @@
+<!DOCTYPE html>
+<html lang="km">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>AI_DRAMA • Mini App</title>
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Kantumruy+Pro:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg: #0a0812;
+      --surface: #141022;
+      --surface-2: #1e1830;
+      --text: #f5f3fa;
+      --muted: #988fb5;
+      --pink: #ec4899;
+      --purple: #7c3aed;
+      --gold: #fbbf24;
+      --green: #34d399;
+      --red: #fb7185;
+      --border: rgba(255, 255, 255, 0.06);
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      font-family: "Kantumruy Pro", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    }
+
+    body {
+      margin: 0;
+      padding: 0 0 92px 0;
+      background:
+        radial-gradient(circle at 85% 0%, rgba(124, 58, 237, 0.14) 0%, transparent 42%),
+        var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+    }
+
+    /* Toast Notification */
+    .toast {
+      position: fixed;
+      top: 14px;
+      left: 50%;
+      transform: translateX(-50%) translateY(-80px);
+      z-index: 100;
+      background: rgba(20, 16, 34, 0.96);
+      border: 1px solid rgba(236, 72, 153, 0.45);
+      color: #fff;
+      padding: 10px 18px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 600;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.55);
+      transition: transform 0.25s ease, opacity 0.25s ease;
+      opacity: 0;
+      pointer-events: none;
+      white-space: nowrap;
+      max-width: 92vw;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .toast.show {
+      transform: translateX(-50%) translateY(0);
+      opacity: 1;
+    }
+
+    /* Header */
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 30;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 12px 15px;
+      background: rgba(10, 8, 18, 0.86);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border-bottom: 1px solid var(--border);
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .brand-logo-img {
+      width: 38px;
+      height: 38px;
+      border-radius: 10px;
+      object-fit: cover;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+    }
+
+    .brand-name {
+      font-weight: 700;
+      font-size: 15px;
+    }
+
+    .brand-sub {
+      font-size: 11px;
+      color: var(--muted);
+    }
+
+    .header-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      color: var(--text);
+      padding: 6px 11px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .pill-vip {
+      background: rgba(251, 191, 36, 0.12);
+      border-color: rgba(251, 191, 36, 0.35);
+      color: var(--gold);
+    }
+
+    .coin-dot {
+      width: 13px;
+      height: 13px;
+      border-radius: 50%;
+      background: radial-gradient(circle at 30% 30%, #fde68a, #f59e0b);
+    }
+
+    .container {
+      padding: 14px 15px;
+    }
+
+    /* Hero Slider */
+    .hero-slider {
+      position: relative;
+      border-radius: 20px;
+      overflow: hidden;
+      border: 1px solid var(--border);
+      background: var(--surface);
+    }
+
+    .hero-slide {
+      display: none;
+      height: 295px;
+      padding: 20px;
+      position: relative;
+      flex-direction: column;
+      justify-content: flex-end;
+      background-size: cover;
+      background-position: center;
+      animation: fadeIn 0.35s ease;
+    }
+
+    .hero-slide.active { display: flex; }
+
+    @keyframes fadeIn {
+      from { opacity: 0.45; }
+      to { opacity: 1; }
+    }
+
+    .hero-overlay {
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(180deg, rgba(10, 8, 18, 0.08) 0%, rgba(10, 8, 18, 0.65) 60%, rgba(10, 8, 18, 0.96) 100%);
+    }
+
+    .hero-content {
+      position: relative;
+      z-index: 2;
+    }
+
+    .lang-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      background: rgba(255, 255, 255, 0.12);
+      backdrop-filter: blur(8px);
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 600;
+      margin-bottom: 8px;
+    }
+
+    .hero-title {
+      margin: 0 0 8px 0;
+      font-size: 21px;
+      font-weight: 700;
+      line-height: 1.35;
+    }
+
+    .hero-meta {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 12px;
+      margin-bottom: 13px;
+      color: #e4dff2;
+    }
+
+    .meta-tag {
+      background: rgba(255, 255, 255, 0.12);
+      padding: 2px 8px;
+      border-radius: 6px;
+      font-size: 11px;
+    }
+
+    .hero-actions {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .btn-gradient {
+      border: none;
+      border-radius: 12px;
+      padding: 10px 16px;
+      font-size: 13px;
+      font-weight: 700;
+      color: #fff;
+      background: linear-gradient(90deg, var(--pink), var(--purple));
+      cursor: pointer;
+    }
+
+    .btn-gradient:active { opacity: 0.88; }
+    .btn-gradient:disabled { opacity: 0.45; cursor: not-allowed; }
+
+    .btn-secondary {
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      color: var(--text);
+      border-radius: 10px;
+      padding: 9px 14px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .free-note {
+      font-size: 11px;
+      color: var(--green);
+      font-weight: 600;
+    }
+
+    .slider-dots {
+      display: flex;
+      justify-content: center;
+      gap: 6px;
+      margin: 12px 0 14px 0;
+    }
+
+    .dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.2);
+      cursor: pointer;
+      transition: all 0.2s ease;
+    }
+
+    .dot.active {
+      width: 22px;
+      background: var(--pink);
+    }
+
+    /* Continue Watching */
+    .continue-card {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 11px 13px;
+      margin-bottom: 14px;
+      cursor: pointer;
+    }
+
+    .continue-info { flex: 1; min-width: 0; }
+    .continue-title {
+      font-size: 13px;
+      font-weight: 700;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .continue-sub { font-size: 11px; color: var(--muted); margin-top: 2px; }
+    .progress-bar {
+      height: 4px;
+      background: rgba(255, 255, 255, 0.1);
+      border-radius: 999px;
+      margin-top: 7px;
+      overflow: hidden;
+    }
+    .progress-fill {
+      height: 100%;
+      background: linear-gradient(90deg, var(--pink), var(--purple));
+      border-radius: 999px;
+    }
+
+    /* Search & Filter */
+    .search-box {
+      width: 100%;
+      padding: 11px 16px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      font-size: 13px;
+      outline: none;
+      margin-bottom: 12px;
+    }
+
+    .search-box:focus { border-color: rgba(236, 72, 153, 0.45); }
+
+    .chips {
+      display: flex;
+      gap: 8px;
+      overflow-x: auto;
+      padding-bottom: 4px;
+      margin-bottom: 16px;
+      scrollbar-width: none;
+    }
+    .chips::-webkit-scrollbar { display: none; }
+
+    .chip {
+      white-space: nowrap;
+      padding: 7px 14px;
+      border-radius: 999px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      color: var(--muted);
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .chip.active {
+      background: rgba(124, 58, 237, 0.24);
+      border-color: rgba(236, 72, 153, 0.45);
+      color: #fff;
+    }
+
+    /* Grid */
+    .section-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 12px;
+    }
+
+    .section-title {
+      font-size: 15px;
+      font-weight: 700;
+      margin: 0;
+    }
+
+    .checkin-link {
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--gold);
+      background: rgba(251, 191, 36, 0.1);
+      border: 1px solid rgba(251, 191, 36, 0.28);
+      padding: 4px 10px;
+      border-radius: 999px;
+      cursor: pointer;
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 12px;
+    }
+
+    .drama-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      overflow: hidden;
+      cursor: pointer;
+    }
+
+    .thumb {
+      aspect-ratio: 2 / 3;
+      position: relative;
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      padding: 9px;
+      background-size: cover;
+      background-position: center;
+    }
+
+    .thumb-overlay {
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(180deg, rgba(10,8,18,0.05) 55%, rgba(10,8,18,0.75) 100%);
+      pointer-events: none;
+    }
+
+    .fav-btn {
+      position: absolute;
+      top: 8px;
+      right: 8px;
+      z-index: 3;
+      width: 30px;
+      height: 30px;
+      border-radius: 50%;
+      border: none;
+      background: rgba(10, 8, 18, 0.6);
+      backdrop-filter: blur(6px);
+      color: #fff;
+      font-size: 14px;
+      display: grid;
+      place-items: center;
+      cursor: pointer;
+    }
+
+    .fav-btn.saved { color: var(--red); }
+
+    .thumb-play {
+      position: absolute;
+      inset: 0;
+      display: grid;
+      place-items: center;
+      font-size: 28px;
+      color: rgba(255, 255, 255, 0.72);
+      text-shadow: 0 2px 10px rgba(0,0,0,0.5);
+    }
+
+    .thumb-badge {
+      position: relative;
+      z-index: 2;
+      background: rgba(10, 8, 18, 0.72);
+      backdrop-filter: blur(6px);
+      padding: 3px 7px;
+      border-radius: 6px;
+      font-size: 10px;
+      font-weight: 600;
+    }
+
+    .drama-body {
+      padding: 9px 10px;
+    }
+
+    .drama-title {
+      font-size: 13px;
+      font-weight: 700;
+      margin: 0 0 3px 0;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .drama-sub {
+      font-size: 11px;
+      color: var(--muted);
+    }
+
+    /* Empty State */
+    .empty-state {
+      grid-column: 1 / -1;
+      text-align: center;
+      padding: 32px 16px;
+      color: var(--muted);
+      font-size: 13px;
+      background: var(--surface);
+      border: 1px dashed var(--border);
+      border-radius: 14px;
+    }
+
+    /* Panel */
+    .panel {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 16px;
+      margin-bottom: 14px;
+    }
+
+    /* Floating Widget */
+    .float-widget {
+      position: fixed;
+      right: 14px;
+      bottom: 82px;
+      z-index: 35;
+      width: 50px;
+      height: 50px;
+      border-radius: 50%;
+      background: linear-gradient(135deg, var(--pink), var(--purple));
+      display: grid;
+      place-items: center;
+      text-align: center;
+      line-height: 1.1;
+      font-weight: 700;
+      font-size: 10px;
+      box-shadow: 0 6px 20px rgba(124, 58, 237, 0.4);
+      cursor: pointer;
+    }
+
+    .float-close {
+      position: absolute;
+      top: -4px;
+      right: -4px;
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      border: none;
+      background: #1c162b;
+      color: #fff;
+      font-size: 10px;
+      cursor: pointer;
+      display: grid;
+      place-items: center;
+    }
+
+    /* Modal */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.8);
+      backdrop-filter: blur(6px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      z-index: 50;
+    }
+
+    .modal-backdrop.open { display: flex; }
+
+    .modal-card {
+      width: 100%;
+      max-width: 400px;
+      background: linear-gradient(180deg, #211638 0%, #120e1e 100%);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      border-radius: 22px;
+      padding: 18px;
+      position: relative;
+      max-height: 90vh;
+      overflow-y: auto;
+    }
+
+    .close-btn {
+      position: absolute;
+      top: 12px;
+      right: 12px;
+      width: 28px;
+      height: 28px;
+      border-radius: 50%;
+      border: none;
+      background: rgba(255, 255, 255, 0.12);
+      color: #fff;
+      cursor: pointer;
+    }
+
+    .checkin-pill {
+      display: inline-block;
+      background: rgba(251, 191, 36, 0.12);
+      border: 1px solid rgba(251, 191, 36, 0.35);
+      color: var(--gold);
+      padding: 4px 12px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 700;
+      margin-bottom: 6px;
+    }
+
+    .days-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 8px;
+      margin: 14px 0;
+    }
+
+    .day-box {
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 9px 6px;
+      text-align: center;
+      font-size: 11px;
+    }
+
+    .day-box.claimed {
+      border-color: var(--green);
+      background: rgba(52, 211, 153, 0.1);
+    }
+
+    .day-box.today {
+      border: 1.5px solid var(--pink);
+      background: rgba(236, 72, 153, 0.14);
+    }
+
+    .day-box.day-7 {
+      grid-column: span 2;
+      background: linear-gradient(135deg, rgba(251, 191, 36, 0.15), rgba(236, 72, 153, 0.1));
+      border-color: rgba(251, 191, 36, 0.4);
+    }
+
+    /* Real Video Container */
+    .video-box {
+      background: #06040a;
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      overflow: hidden;
+      min-height: 170px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 12px;
+      color: var(--muted);
+      font-size: 13px;
+    }
+
+    .video-box video {
+      width: 100%;
+      max-height: 240px;
+      border-radius: 10px;
+      background: #000;
+    }
+
+    .player-controls {
+      display: flex;
+      gap: 8px;
+      margin-top: 10px;
+    }
+
+    .player-controls button { flex: 1; }
+
+    .ep-grid {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 6px;
+      margin: 10px 0 14px 0;
+    }
+
+    .ep-btn {
+      padding: 8px 4px;
+      border-radius: 9px;
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      color: #fff;
+      font-size: 11px;
+      cursor: pointer;
+    }
+
+    .ep-btn.active {
+      background: linear-gradient(90deg, var(--pink), var(--purple));
+      border-color: transparent;
+      font-weight: 700;
+    }
+
+    .ep-btn.locked { color: var(--gold); }
+
+    /* Bottom Nav (4 Tabs) */
+    .bottom-nav {
+      position: fixed;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      height: 66px;
+      background: rgba(12, 9, 20, 0.94);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border-top: 1px solid var(--border);
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      z-index: 40;
+    }
+
+    .nav-item {
+      border: none;
+      background: transparent;
+      color: var(--muted);
+      font-size: 10px;
+      font-weight: 500;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      cursor: pointer;
+    }
+
+    .nav-item.active {
+      color: #fff;
+      font-weight: 700;
+    }
+
+    .nav-icon { font-size: 18px; line-height: 1; }
+  </style>
+</head>
+<body>
+  <div id="toast" class="toast"></div>
+
+  <!-- Header -->
+  <header class="topbar">
+    <div class="brand">
+      <img src="/logo.png" alt="AI_Drama" class="brand-logo-img" />
+      <div>
+        <div class="brand-name">AI_DRAMA</div>
+        <div class="brand-sub" id="userSub">Mini App</div>
+      </div>
+    </div>
+    <div class="header-actions">
+      <button class="pill pill-vip" onclick="openCheckin()">👑 VIP</button>
+      <button class="pill" onclick="openCheckin()">
+        <span class="coin-dot"></span>
+        <span id="coinBtn">$0.00</span>
+      </button>
+    </div>
+  </header>
+
+  <main class="container">
+    <!-- Tab: Home -->
+    <section id="tab-home">
+      <div class="hero-slider" id="heroSlider"></div>
+      <div class="slider-dots" id="sliderDots"></div>
+
+      <!-- Continue Watching -->
+      <div id="continueBox"></div>
+
+      <input class="search-box" id="searchInput" type="text" placeholder="🔍 ស្វែងរករឿងភាគ..." oninput="renderDramas()" />
+
+      <div class="chips" id="categoryChips">
+        <button class="chip active" data-cat="ទាំងអស់" onclick="setCategory(this)">ទាំងអស់</button>
+        <button class="chip" data-cat="រឿងភាគ" onclick="setCategory(this)">រឿងភាគ</button>
+        <button class="chip" data-cat="រឿងដុំ" onclick="setCategory(this)">រឿងដុំ</button>
+        <button class="chip" data-cat="និយាយខ្មែរ" onclick="setCategory(this)">និយាយខ្មែរ</button>
+        <button class="chip" data-cat="ឥតគិតថ្លៃ" onclick="setCategory(this)">ឥតគិតថ្លៃ</button>
+      </div>
+
+      <div class="section-head">
+        <h3 class="section-title">រឿងកំពុងពេញនិយម</h3>
+        <button class="checkin-link" onclick="openCheckin()">🎁 ចុះវត្តមាន</button>
+      </div>
+      <div class="grid" id="dramaGrid"></div>
+    </section>
+
+    <!-- Tab: Library -->
+    <section id="tab-library" style="display: none;">
+      <div class="section-head">
+        <h3 class="section-title">📚 បណ្ណាល័យ (រឿងដែលបានរក្សាទុក)</h3>
+      </div>
+      <div class="grid" id="libraryGrid"></div>
+    </section>
+
+    <!-- Tab: Wallet / Profile -->
+    <section id="tab-info" style="display: none;">
+      <div class="panel">
+        <h3 id="infoTitle" style="margin-top: 0;">ព័ត៌មាន</h3>
+        <p id="infoBody" style="color: var(--muted); font-size: 13px; line-height: 1.6;"></p>
+        <button class="btn-gradient" style="width: 100%;" onclick="openCheckin()">📅 បើកប្រតិទិនចុះវត្តមាន ៧ ថ្ងៃ</button>
+      </div>
+    </section>
+  </main>
+
+  <!-- Floating Shortcut -->
+  <div class="float-widget" id="floatWidget" onclick="openCheckin()">
+    <button class="float-close" onclick="event.stopPropagation(); document.getElementById('floatWidget').style.display='none';">×</button>
+    <span>AI<br>VIP</span>
+  </div>
+
+  <!-- Daily Check-in Modal -->
+  <div class="modal-backdrop" id="checkinModal">
+    <div class="modal-card">
+      <button class="close-btn" onclick="closeCheckin()">✕</button>
+      <div style="text-align: center;">
+        <div style="font-size: 38px; margin-bottom: 4px;">📅</div>
+        <span class="checkin-pill">● ចុះវត្តមានប្រចាំថ្ងៃ</span>
+        <h2 style="margin: 4px 0; font-size: 22px;" id="streakHeading">ថ្ងៃទី 1 នៃ 7</h2>
+        <div style="font-size: 12px; color: var(--muted);">
+          ចូលរៀងរាល់ថ្ងៃ រង្វាន់កាន់តែធំ — ថ្ងៃទី 7 ធំជាងគេ!
+        </div>
+      </div>
+
+      <div class="days-grid" id="daysGrid"></div>
+
+      <div style="text-align: center; font-size: 11px; color: var(--muted); margin-bottom: 12px;">
+        ខកមួយថ្ងៃ ត្រូវចាប់ផ្ដើមពីថ្ងៃទី 1 វិញ
+      </div>
+      <button class="btn-gradient" style="width: 100%;" id="claimBtn" onclick="claimReward()">ទទួល +$0.02</button>
+    </div>
+  </div>
+
+  <!-- Video Player Modal -->
+  <div class="modal-backdrop" id="playerModal">
+    <div class="modal-card">
+      <button class="close-btn" onclick="closePlayer()">✕</button>
+      <h3 id="playerTitle" style="margin: 0 30px 4px 0; font-size: 16px;"></h3>
+      <p id="playerMeta" style="color: var(--muted); font-size: 12px; margin: 0 0 12px 0;"></p>
+
+      <div class="video-box" id="playerScreen"></div>
+
+      <div class="player-controls">
+        <button class="btn-secondary" onclick="stepEpisode(-1)">⏮ ភាគមុន</button>
+        <button class="btn-secondary" onclick="stepEpisode(1)">ភាគបន្ទាប់ ⏭</button>
+      </div>
+
+      <div style="font-size: 12px; margin-top: 12px; color: var(--muted);">ជ្រើសរើសភាគ</div>
+      <div class="ep-grid" id="epGrid"></div>
+
+      <button class="btn-gradient" style="width: 100%;" onclick="closePlayer()">បិទ</button>
+    </div>
+  </div>
+
+  <!-- Bottom Nav (4 Tabs) -->
+  <nav class="bottom-nav">
+    <button class="nav-item active" id="nav-home" onclick="switchTab('home')"><span class="nav-icon">🏠</span><span>ទំព័រដើម</span></button>
+    <button class="nav-item" id="nav-library" onclick="switchTab('library')"><span class="nav-icon">📚</span><span>បណ្ណាល័យ</span></button>
+    <button class="nav-item" id="nav-wallet" onclick="switchTab('wallet')"><span class="nav-icon">👛</span><span>កាបូបលុយ</span></button>
+    <button class="nav-item" id="nav-profile" onclick="switchTab('profile')"><span class="nav-icon">👤</span><span>គណនី</span></button>
+  </nav>
+
+  <script>
+    const tg = window.Telegram?.WebApp;
+    if (tg) {
+      tg.ready();
+      tg.expand();
+    }
+
+    function haptic() {
+      try { tg?.HapticFeedback?.impactOccurred("light"); } catch (_) {}
+    }
+
+    let toastTimer;
+    function showToast(msg) {
+      const el = document.getElementById("toast");
+      el.textContent = msg;
+      el.classList.add("show");
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => el.classList.remove("show"), 2600);
+    }
+
+    const user = tg?.initDataUnsafe?.user;
+    document.getElementById("userSub").textContent = user
+      ? `${user.first_name} • ID: ${user.id}`
+      : "Test Mode";
+
+    const dramas = [
+      {
+        id: "d1",
+        title: "រឿងប្រពន្ធពិសេស",
+        cat: "និយាយខ្មែរ",
+        rating: "9.5",
+        totalEps: 9,
+        grad: "linear-gradient(135deg, #4b1d52, #182341)",
+        posterUrl: "",
+        videoUrl: "",
+        episodes: []
+      },
+      {
+        id: "d2",
+        title: "យុទ្ធសាស្ត្រទីក្រុង",
+        cat: "រឿងភាគ",
+        rating: "9.1",
+        totalEps: 12,
+        grad: "linear-gradient(135deg, #1b3a5c, #2f1b4e)",
+        posterUrl: "",
+        videoUrl: "",
+        episodes: []
+      },
+      {
+        id: "d3",
+        title: "ដំណើរផ្សងព្រេង AI",
+        cat: "ឥតគិតថ្លៃ",
+        rating: "8.9",
+        totalEps: 6,
+        grad: "linear-gradient(135deg, #164e4a, #1d2240)",
+        posterUrl: "",
+        videoUrl: "",
+        episodes: []
+      },
+      {
+        id: "d4",
+        title: "អាថ៌កំបាំងរាត្រី",
+        cat: "រឿងដុំ",
+        rating: "9.3",
+        totalEps: 10,
+        grad: "linear-gradient(135deg, #5e2748, #191932)",
+        posterUrl: "",
+        videoUrl: "",
+        episodes: []
+      }
+    ];
+
+    const rewards = [0.02, 0.02, 0.03, 0.03, 0.05, 0.05, 0.50];
+    const todayStr = new Date().toDateString();
+
+    let state = JSON.parse(localStorage.getItem("ai_drama_state_v2") || "null") || {
+      balance: 0.0,
+      dayIndex: 0,
+      lastClaimDate: "",
+      favorites: [],
+      unlocked: {},
+      lastWatched: null
+    };
+
+    function saveState() {
+      localStorage.setItem("ai_drama_state_v2", JSON.stringify(state));
+      document.getElementById("coinBtn").textContent = `$${state.balance.toFixed(2)}`;
+    }
+
+    function isClaimedToday() {
+      return state.lastClaimDate === todayStr;
+    }
+
+    function getBgStyle(d) {
+      if (d.posterUrl) {
+        return `background-image: url('${d.posterUrl}'); background-size: cover; background-position: center;`;
+      }
+      return `background: ${d.grad};`;
+    }
+
+    // Hero Slider
+    let activeSlide = 0;
+    function renderHero() {
+      const slider = document.getElementById("heroSlider");
+      const dots = document.getElementById("sliderDots");
+      const featured = dramas.slice(0, 3);
+      if (featured.length === 0) return;
+      if (activeSlide >= featured.length) activeSlide = 0;
+
+      slider.innerHTML = featured.map((h, i) => `
+        <div class="hero-slide ${i === activeSlide ? "active" : ""}" style="${getBgStyle(h)}">
+          <div class="hero-overlay"></div>
+          <div class="hero-content">
+            <span class="lang-badge">🎙 ${h.cat}</span>
+            <h2 class="hero-title">${h.title}</h2>
+            <div class="hero-meta">
+              <span style="color: var(--gold); font-weight: 700;">⭐ ${h.rating}</span>
+              <span>${h.totalEps} ភាគ</span>
+              <span class="meta-tag">AI Drama</span>
+            </div>
+            <div class="hero-actions">
+              <button class="btn-gradient" onclick="openPlayer('${h.id}')">▶ មើលឥឡូវ</button>
+              <span class="free-note">2 ភាគដំបូងឥតគិតថ្លៃ</span>
+            </div>
+          </div>
+        </div>
+      `).join("");
+
+      dots.innerHTML = featured.map((_, i) => `
+        <span class="dot ${i === activeSlide ? "active" : ""}" onclick="goSlide(${i})"></span>
+      `).join("");
+    }
+
+    function goSlide(idx) {
+      haptic();
+      activeSlide = idx;
+      renderHero();
+    }
+
+    setInterval(() => {
+      const count = Math.min(3, dramas.length);
+      if (count > 0) {
+        activeSlide = (activeSlide + 1) % count;
+        renderHero();
+      }
+    }, 5000);
+
+    // Continue Watching
+    function renderContinueWatching() {
+      const box = document.getElementById("continueBox");
+      if (!state.lastWatched) {
+        box.innerHTML = "";
+        return;
+      }
+      const d = dramas.find(x => x.id === state.lastWatched.dramaId);
+      if (!d) {
+        box.innerHTML = "";
+        return;
+      }
+      const ep = state.lastWatched.ep;
+      const pct = Math.min(100, Math.round((ep / d.totalEps) * 100));
+      box.innerHTML = `
+        <div class="continue-card" onclick="openPlayer('${d.id}', ${ep})">
+          <div class="continue-info">
+            <div class="continue-title">▶ មើលបន្ត៖ ${d.title}</div>
+            <div class="continue-sub">ភាគ ${ep} / ${d.totalEps} (${pct}%)</div>
+            <div class="progress-bar"><div class="progress-fill" style="width:${pct}%"></div></div>
+          </div>
+          <span style="color: var(--pink); font-size: 18px;">›</span>
+        </div>
+      `;
+    }
+
+    // Category & Grid
+    let activeCat = "ទាំងអស់";
+
+    function setCategory(el) {
+      haptic();
+      document.querySelectorAll(".chip").forEach(c => c.classList.remove("active"));
+      el.classList.add("active");
+      activeCat = el.dataset.cat;
+      renderDramas();
+    }
+
+    function toggleFav(e, dramaId) {
+      e.stopPropagation();
+      haptic();
+      const idx = state.favorites.indexOf(dramaId);
+      if (idx >= 0) {
+        state.favorites.splice(idx, 1);
+        showToast("បានដកចេញពីបណ្ណាល័យ");
+      } else {
+        state.favorites.push(dramaId);
+        showToast("❤️ បានរក្សាទុកក្នុងបណ្ណាល័យ");
+      }
+      saveState();
+      renderDramas();
+      renderLibrary();
+    }
+
+    function cardHTML(d) {
+      const saved = state.favorites.includes(d.id);
+      return `
+        <div class="drama-card" onclick="openPlayer('${d.id}')">
+          <div class="thumb" style="${getBgStyle(d)}">
+            <div class="thumb-overlay"></div>
+            <button class="fav-btn ${saved ? "saved" : ""}" onclick="toggleFav(event, '${d.id}')">${saved ? "♥" : "♡"}</button>
+            <div class="thumb-play">▶</div>
+            <span class="thumb-badge">${d.cat}</span>
+            <span class="thumb-badge" style="color: var(--gold);">⭐ ${d.rating}</span>
+          </div>
+          <div class="drama-body">
+            <div class="drama-title">${d.title}</div>
+            <div class="drama-sub">${d.totalEps} ភាគ • 2 ភាគឥតគិតថ្លៃ</div>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderDramas() {
+      const q = document.getElementById("searchInput").value.trim().toLowerCase();
+      const grid = document.getElementById("dramaGrid");
+      const filtered = dramas.filter(d => {
+        const matchCat = activeCat === "ទាំងអស់" || d.cat === activeCat;
+        const matchText = !q || d.title.toLowerCase().includes(q);
+        return matchCat && matchText;
+      });
+
+      grid.innerHTML = filtered.length
+        ? filtered.map(cardHTML).join("")
+        : `<div class="empty-state">🔍 មិនមានរឿងត្រូវនឹងការស្វែងរកទេ</div>`;
+    }
+
+    function renderLibrary() {
+      const grid = document.getElementById("libraryGrid");
+      const favList = dramas.filter(d => state.favorites.includes(d.id));
+      grid.innerHTML = favList.length
+        ? favList.map(cardHTML).join("")
+        : `<div class="empty-state">📚 មិនទាន់មានរឿងដែលអ្នកបានរក្សាទុកទេ<br>ចុចរូប ♡ លើរឿងណាមួយដើម្បីរក្សាទុក</div>`;
+    }
+
+    // Daily Check-in
+    function openCheckin() {
+      haptic();
+      const claimed = isClaimedToday();
+      const currentIdx = state.dayIndex % rewards.length;
+      document.getElementById("streakHeading").textContent = `ថ្ងៃទី ${currentIdx + 1} នៃ 7`;
+
+      const grid = document.getElementById("daysGrid");
+      grid.innerHTML = rewards.map((amt, idx) => {
+        const isDone = idx < currentIdx || (idx === currentIdx && claimed);
+        const isToday = idx === currentIdx && !claimed;
+        return `
+          <div class="day-box ${idx === 6 ? "day-7" : ""} ${isDone ? "claimed" : ""} ${isToday ? "today" : ""}">
+            <div style="color: var(--muted);">${idx === 6 ? "ធំជាងគេ • ថ្ងៃទី 7" : `ថ្ងៃទី ${idx + 1}`}</div>
+            <div style="font-size: 16px; margin: 4px 0;">${idx === 6 ? "🎁" : "🪙"}</div>
+            <div style="color: var(--gold); font-weight: 700;">$${amt.toFixed(2)}</div>
+            <div style="font-size: 10px; color: var(--green);">${isDone ? "✓ បានទទួល" : ""}</div>
+          </div>
+        `;
+      }).join("");
+
+      const btn = document.getElementById("claimBtn");
+      if (claimed) {
+        btn.textContent = "បានទទួលរង្វាន់ថ្ងៃនេះរួចហើយ";
+        btn.disabled = true;
+      } else {
+        btn.textContent = `ទទួល +$${rewards[currentIdx].toFixed(2)}`;
+        btn.disabled = false;
+      }
+      document.getElementById("checkinModal").classList.add("open");
+    }
+
+    function closeCheckin() {
+      document.getElementById("checkinModal").classList.remove("open");
+    }
+
+    function claimReward() {
+      if (isClaimedToday()) return;
+      haptic();
+      const currentIdx = state.dayIndex % rewards.length;
+      const amt = rewards[currentIdx];
+      state.balance += amt;
+      state.lastClaimDate = todayStr;
+      state.dayIndex = (currentIdx + 1) % rewards.length;
+      saveState();
+      openCheckin();
+      showToast(`🎉 ទទួលបាន +$${amt.toFixed(2)} ដោយជោគជ័យ!`);
+    }
+
+    // Video Player Modal (Multi-Episode + VIP)
+    let currentDrama = null;
+    let currentEp = 1;
+
+    function getEpisodeObj(drama, epNum) {
+      if (Array.isArray(drama.episodes)) {
+        return drama.episodes.find(e => Number(e.ep) === Number(epNum)) || null;
+      }
+      return epNum === 1 && drama.videoUrl ? { ep: 1, videoUrl: drama.videoUrl, isVip: false } : null;
+    }
+
+    function isEpUnlocked(drama, epNum) {
+      if (state.unlocked[`${drama.id}_${epNum}`]) return true;
+      const epObj = getEpisodeObj(drama, epNum);
+      if (epObj && epObj.isVip === true) return false;
+      if (epObj && epObj.isVip === false) return true;
+      return epNum <= 2;
+    }
+
+    function openPlayer(dramaId, startEp = 1) {
+      haptic();
+      currentDrama = dramas.find(d => d.id === dramaId);
+      if (!currentDrama) return;
+      currentEp = startEp;
+      document.getElementById("playerTitle").textContent = currentDrama.title;
+      document.getElementById("playerMeta").textContent = `${currentDrama.totalEps} ភាគ • ⭐ ${currentDrama.rating} • ${currentDrama.cat}`;
+      renderPlayerState();
+      document.getElementById("playerModal").classList.add("open");
+    }
+
+    function renderPlayerState() {
+      if (!currentDrama) return;
+      const unlocked = isEpUnlocked(currentDrama, currentEp);
+      const epObj = getEpisodeObj(currentDrama, currentEp);
+      const epUrl = epObj?.videoUrl || (currentEp === 1 ? currentDrama.videoUrl : "");
+      const epGrid = document.getElementById("epGrid");
+
+      epGrid.innerHTML = Array.from({ length: currentDrama.totalEps }, (_, i) => {
+        const ep = i + 1;
+        const ok = isEpUnlocked(currentDrama, ep);
+        return `<button class="ep-btn ${ep === currentEp ? "active" : ""} ${!ok ? "locked" : ""}" onclick="selectEp(${ep})">ភាគ ${ep}${!ok ? " 🔒" : ""}</button>`;
+      }).join("");
+
+      const screen = document.getElementById("playerScreen");
+      if (unlocked) {
+        state.lastWatched = { dramaId: currentDrama.id, ep: currentEp };
+        saveState();
+        renderContinueWatching();
+
+        if (epUrl) {
+          screen.innerHTML = `<video controls playsinline src="${epUrl}"></video>`;
+        } else {
+          screen.innerHTML = `<div style="padding:26px 8px;">▶ <b>${currentDrama.title}</b><br>ភាគ ${currentEp} / ${currentDrama.totalEps}<br><span style="font-size:11px;">(មិនទាន់មាន file វីដេអូសម្រាប់ភាគនេះទេ)</span></div>`;
+        }
+      } else {
+        screen.innerHTML = `
+          <div style="padding:20px 8px;">
+            🔒 <b>ភាគ ${currentEp} (VIP)</b> — តម្លៃ $0.02<br>
+            <button class="btn-gradient" style="margin-top:12px;" onclick="unlockEp(${currentEp})">ដោះសោឥឡូវ ($0.02)</button>
+          </div>
+        `;
+      }
+    }
+
+    function selectEp(ep) {
+      haptic();
+      currentEp = ep;
+      renderPlayerState();
+    }
+
+    function stepEpisode(dir) {
+      if (!currentDrama) return;
+      const next = currentEp + dir;
+      if (next >= 1 && next <= currentDrama.totalEps) {
+        selectEp(next);
+      }
+    }
+
+    function unlockEp(ep) {
+      if (state.balance < 0.02) {
+        showToast("សមតុល្យមិនគ្រប់គ្រាន់ទេ — សូមចុះវត្តមាន!");
+        return;
+      }
+      haptic();
+      state.balance -= 0.02;
+      state.unlocked[`${currentDrama.id}_${ep}`] = true;
+      saveState();
+      renderPlayerState();
+      showToast(`✅ បានដោះសោភាគ ${ep} រួចរាល់!`);
+    }
+
+    function closePlayer() {
+      const video = document.querySelector("#playerScreen video");
+      if (video) video.pause();
+      document.getElementById("playerModal").classList.remove("open");
+    }
+
+    // Navigation Tabs (4 Tabs)
+    function switchTab(tab) {
+      haptic();
+      ["home", "library", "info"].forEach(id => {
+        document.getElementById(`tab-${id}`).style.display = "none";
+      });
+      ["home", "library", "wallet", "profile"].forEach(id => {
+        document.getElementById(`nav-${id}`).classList.toggle("active", id === tab);
+      });
+
+      if (tab === "home") {
+        document.getElementById("tab-home").style.display = "block";
+      } else if (tab === "library") {
+        document.getElementById("tab-library").style.display = "block";
+        renderLibrary();
+      } else {
+        document.getElementById("tab-info").style.display = "block";
+        const map = {
+          wallet: ["👛 កាបូបលុយ (Wallet)", `សមតុល្យបច្ចុប្បន្នរបស់អ្នកគឺ $${state.balance.toFixed(2)}។ ប្រើសម្រាប់ដោះសោភាគ VIP។`],
+          profile: ["👤 គណនីអ្នកប្រើប្រាស់", user ? `ឈ្មោះ៖ ${user.first_name} | Telegram ID: ${user.id}` : "កំពុងប្រើក្នុង Test Mode លើ Browser។"]
+        };
+        document.getElementById("infoTitle").textContent = map[tab][0];
+        document.getElementById("infoBody").textContent = map[tab][1];
+      }
+    }
+
+    // Init + ទាញរឿងថ្មីៗដែល Admin បាន Post ពី Server
+    async function loadServerDramas() {
+      try {
+        const res = await fetch("/api/dramas");
+        const data = await res.json();
+        if (data.ok && Array.isArray(data.dramas) && data.dramas.length > 0) {
+          dramas.unshift(...data.dramas);
+        }
+      } catch (_) {}
+      renderHero();
+      renderContinueWatching();
+      renderDramas();
+    }
+
+    saveState();
+    loadServerDramas();
+  </script>
+</body>
+</html>

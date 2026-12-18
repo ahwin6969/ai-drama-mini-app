@@ -1,0 +1,502 @@
+<!DOCTYPE html>
+<html lang="km">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Admin Panel • AI_DRAMA</title>
+  <link href="https://fonts.googleapis.com/css2?family=Kantumruy+Pro:wght@400;600;700&display=swap" rel="stylesheet" />
+  <style>
+    * { box-sizing: border-box; font-family: "Kantumruy Pro", sans-serif; }
+    body {
+      margin: 0;
+      padding: 18px;
+      background: #0a0812;
+      color: #f5f3fa;
+      display: flex;
+      justify-content: center;
+    }
+    .wrap { width: 100%; max-width: 820px; }
+    .header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 16px;
+    }
+    .brand { display: flex; align-items: center; gap: 10px; }
+    .brand img {
+      width: 44px;
+      height: 44px;
+      border-radius: 10px;
+      object-fit: cover;
+      border: 1px solid rgba(255,255,255,0.16);
+    }
+    .card {
+      background: #141022;
+      border: 1px solid rgba(255,255,255,0.08);
+      border-radius: 16px;
+      padding: 18px;
+      margin-bottom: 16px;
+    }
+    h2 { margin: 0 0 6px 0; font-size: 17px; }
+    p { margin: 0 0 12px 0; font-size: 12px; color: #988fb5; }
+    label { display: block; font-size: 12px; margin: 10px 0 5px 0; color: #d9d3ea; }
+    input, select {
+      width: 100%;
+      padding: 10px 12px;
+      border-radius: 10px;
+      border: 1px solid rgba(255,255,255,0.1);
+      background: #1e1830;
+      color: #fff;
+      font-size: 13px;
+    }
+    .row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .btn {
+      padding: 9px 13px;
+      border: none;
+      border-radius: 10px;
+      background: linear-gradient(90deg, #ec4899, #7c3aed);
+      color: #fff;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .btn-full { width: 100%; margin-top: 14px; padding: 11px; font-size: 13px; }
+    .btn-save { background: #10b981; }
+    .btn-del { background: #e11d48; }
+    .btn-ep { background: #3b82f6; }
+    .btn-play { background: #6366f1; }
+    .progress-wrap {
+      display: none;
+      margin-top: 12px;
+      background: #1e1830;
+      border-radius: 999px;
+      overflow: hidden;
+      height: 10px;
+    }
+    .progress-bar {
+      width: 0%;
+      height: 100%;
+      background: linear-gradient(90deg, #ec4899, #7c3aed);
+      transition: width 0.15s ease;
+    }
+    .progress-text { font-size: 11px; color: #fbbf24; margin-top: 6px; display: none; }
+    .toast {
+      position: fixed;
+      top: 14px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: #1e1830;
+      border: 1px solid #ec4899;
+      padding: 10px 18px;
+      border-radius: 999px;
+      font-size: 12px;
+      display: none;
+      z-index: 99;
+    }
+    .filter-bar { display: grid; grid-template-columns: 2fr 1fr; gap: 10px; margin-bottom: 12px; }
+    .video-list { display: flex; flex-direction: column; gap: 10px; }
+    .video-item {
+      background: #1a152b;
+      border: 1px solid rgba(255,255,255,0.08);
+      border-radius: 12px;
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .item-top {
+      display: grid;
+      grid-template-columns: 2fr 1.2fr 0.7fr 0.7fr;
+      gap: 8px;
+    }
+    .item-actions { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; justify-content: space-between; }
+    .ep-tag { font-size: 11px; color: #988fb5; }
+    .modal {
+      position: fixed;
+      inset: 0;
+      background: rgba(0,0,0,0.82);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      z-index: 90;
+    }
+    .modal.open { display: flex; }
+    .modal-box {
+      width: 100%;
+      max-width: 440px;
+      background: #141022;
+      border: 1px solid rgba(255,255,255,0.12);
+      border-radius: 16px;
+      padding: 18px;
+    }
+    .modal-box video { width: 100%; max-height: 280px; border-radius: 10px; background: #000; }
+    @media (max-width: 640px) {
+      .item-top { grid-template-columns: 1fr 1fr; }
+      .filter-bar { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <div id="toast" class="toast"></div>
+
+  <div class="wrap">
+    <div class="header">
+      <div class="brand">
+        <img id="logoPreview" src="/logo.png" alt="Logo" />
+        <div>
+          <h2 style="margin:0;">AI_DRAMA Admin</h2>
+          <span style="font-size:11px;color:#988fb5;">គ្រប់គ្រងរឿង • Multi-Episode • Poster • Progress Bar</span>
+        </div>
+      </div>
+      <a href="/" style="color:#ec4899;font-size:12px;text-decoration:none;">← ទៅទំព័រដើម</a>
+    </div>
+
+    <!-- Admin Key (Session Storage) -->
+    <div class="card">
+      <label style="margin-top:0;">🔑 កូដសម្ងាត់ Admin (រក្សាទុកបណ្ដោះអាសន្នក្នុង Browser នេះ)</label>
+      <input type="password" id="adminKey" placeholder="វាយកូដសម្ងាត់ Admin..." />
+    </div>
+
+    <!-- 1. ប្ដូរ Logo -->
+    <div class="card">
+      <h2>🖼 ប្ដូររូបភាព Profile / Logo</h2>
+      <p>រូបភាពថ្មីនឹងជំនួស <code>logo.png</code> នៅលើ Header របស់ Mini App ភ្លាមៗ។</p>
+      <form id="logoForm" style="display:flex;gap:10px;align-items:center;">
+        <input type="file" id="logoFile" accept="image/*" required />
+        <button type="submit" class="btn" style="white-space:nowrap;">ប្ដូរ Logo</button>
+      </form>
+    </div>
+
+    <!-- 2. Upload រឿងថ្មី + Poster + Progress Bar -->
+    <div class="card">
+      <h2>🎬 Post រឿងថ្មី</h2>
+      <form id="uploadForm">
+        <label>ចំណងជើងរឿង</label>
+        <input type="text" id="title" placeholder="ឧទាហរណ៍៖ មេផ្ទះត្រូវគេវ៉ៃបូក (និយាយខ្មែរ)" required />
+        <div class="row">
+          <div>
+            <label>ប្រភេទ (Category)</label>
+            <select id="cat">
+              <option value="និយាយខ្មែរ">🎙 និយាយខ្មែរ</option>
+              <option value="រឿងភាគ">📺 រឿងភាគ</option>
+              <option value="រឿងដុំ">🎞 រឿងដុំ</option>
+              <option value="ឥតគិតថ្លៃ">🎁 ឥតគិតថ្លៃ</option>
+            </select>
+          </div>
+          <div>
+            <label>Rating / ចំនួនភាគសរុប</label>
+            <div class="row">
+              <input type="number" step="0.1" id="rating" value="9.5" />
+              <input type="number" id="totalEps" value="1" min="1" />
+            </div>
+          </div>
+        </div>
+        <div class="row">
+          <div>
+            <label>រូបភាព Poster (មិនបង្ខំ)</label>
+            <input type="file" id="poster" accept="image/*" />
+          </div>
+          <div>
+            <label>វីដេអូភាគទី 1 (.mp4)</label>
+            <input type="file" id="video" accept="video/*" required />
+          </div>
+        </div>
+        <button type="submit" id="uploadBtn" class="btn btn-full">Post ចូល AI_DRAMA</button>
+        <div class="progress-wrap" id="progressWrap"><div class="progress-bar" id="progressBar"></div></div>
+        <div class="progress-text" id="progressText"></div>
+      </form>
+    </div>
+
+    <!-- 3. គ្រប់គ្រងវីដេអូ -->
+    <div class="card">
+      <h2>📂 គ្រប់គ្រងរឿងដែលបាន Upload</h2>
+      <div class="filter-bar">
+        <input type="text" id="searchInput" placeholder="🔍 ស្វែងរកចំណងជើង..." oninput="renderVideos()" />
+        <select id="filterCat" onchange="renderVideos()">
+          <option value="ALL">ទាំងអស់</option>
+          <option value="និយាយខ្មែរ">និយាយខ្មែរ</option>
+          <option value="រឿងភាគ">រឿងភាគ</option>
+          <option value="រឿងដុំ">រឿងដុំ</option>
+          <option value="ឥតគិតថ្លៃ">ឥតគិតថ្លៃ</option>
+        </select>
+      </div>
+      <div id="videoList" class="video-list"></div>
+    </div>
+  </div>
+
+  <!-- Modal: Preview Video -->
+  <div class="modal" id="previewModal">
+    <div class="modal-box">
+      <h3 id="previewTitle" style="margin:0 0 10px 0;font-size:15px;"></h3>
+      <video id="previewPlayer" controls playsinline></video>
+      <button class="btn btn-full" onclick="closePreview()">បិទ</button>
+    </div>
+  </div>
+
+  <!-- Modal: Add Episode -->
+  <div class="modal" id="epModal">
+    <div class="modal-box">
+      <h3 id="epModalTitle" style="margin:0 0 10px 0;font-size:15px;">➕ បន្ថែមភាគថ្មី</h3>
+      <form id="epForm">
+        <input type="hidden" id="epDramaId" />
+        <div class="row">
+          <div>
+            <label>លេខភាគ</label>
+            <input type="number" id="epNum" min="1" required />
+          </div>
+          <div>
+            <label>ប្រភេទភាគ</label>
+            <select id="epVip">
+              <option value="false">ឥតគិតថ្លៃ</option>
+              <option value="true">VIP</option>
+            </select>
+          </div>
+        </div>
+        <label>ជ្រើសរើសវីដេអូ (.mp4)</label>
+        <input type="file" id="epVideo" accept="video/*" required />
+        <div class="row" style="margin-top:12px;">
+          <button type="button" class="btn btn-del" onclick="closeEpModal()">បោះបង់</button>
+          <button type="submit" class="btn btn-save">Upload ភាគ</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script>
+    const CATS = ["និយាយខ្មែរ", "រឿងភាគ", "រឿងដុំ", "ឥតគិតថ្លៃ"];
+    let allDramas = [];
+
+    const keyInput = document.getElementById("adminKey");
+    keyInput.value = sessionStorage.getItem("aidrama_admin_key") || "";
+    keyInput.addEventListener("input", () => sessionStorage.setItem("aidrama_admin_key", keyInput.value.trim()));
+
+    function getKey() {
+      return keyInput.value.trim();
+    }
+
+    function notify(msg) {
+      const t = document.getElementById("toast");
+      t.textContent = msg;
+      t.style.display = "block";
+      clearTimeout(window._t);
+      window._t = setTimeout(() => (t.style.display = "none"), 3000);
+    }
+
+    // 1. ប្ដូរ Logo
+    document.getElementById("logoForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const file = document.getElementById("logoFile").files[0];
+      if (!file) return;
+      const fd = new FormData();
+      fd.append("adminKey", getKey());
+      fd.append("logo", file);
+      const res = await fetch("/api/admin/logo", { method: "POST", body: fd });
+      const data = await res.json();
+      if (data.ok) {
+        document.getElementById("logoPreview").src = data.logoUrl;
+        document.getElementById("logoFile").value = "";
+        notify("✅ ប្ដូរ Profile / Logo ជោគជ័យ!");
+      } else {
+        notify("❌ " + data.message);
+      }
+    });
+
+    // 2. Upload រឿងថ្មីជាមួយ Progress Bar (XMLHttpRequest)
+    document.getElementById("uploadForm").addEventListener("submit", (e) => {
+      e.preventDefault();
+      if (!getKey()) return notify("❌ សូមវាយកូដសម្ងាត់ Admin ជាមុនសិន!");
+
+      const fd = new FormData();
+      fd.append("adminKey", getKey());
+      fd.append("title", document.getElementById("title").value);
+      fd.append("cat", document.getElementById("cat").value);
+      fd.append("rating", document.getElementById("rating").value);
+      fd.append("totalEps", document.getElementById("totalEps").value);
+      const poster = document.getElementById("poster").files[0];
+      if (poster) fd.append("poster", poster);
+      fd.append("video", document.getElementById("video").files[0]);
+
+      const wrap = document.getElementById("progressWrap");
+      const bar = document.getElementById("progressBar");
+      const txt = document.getElementById("progressText");
+      const btn = document.getElementById("uploadBtn");
+
+      wrap.style.display = "block";
+      txt.style.display = "block";
+      bar.style.width = "0%";
+      btn.disabled = true;
+
+      const xhr = new XMLHttpRequest();
+      xhr.open("POST", "/api/admin/upload");
+      xhr.upload.onprogress = (ev) => {
+        if (ev.lengthComputable) {
+          const pct = Math.round((ev.loaded / ev.total) * 100);
+          bar.style.width = pct + "%";
+          txt.textContent = `កំពុង Upload... ${pct}%`;
+        }
+      };
+      xhr.onload = () => {
+        btn.disabled = false;
+        try {
+          const data = JSON.parse(xhr.responseText);
+          if (data.ok) {
+            document.getElementById("uploadForm").reset();
+            txt.textContent = "✅ Upload ជោគជ័យ!";
+            notify(`✅ Post "${data.drama.title}" ជោគជ័យ!`);
+            loadVideos();
+          } else {
+            txt.textContent = "❌ " + data.message;
+            notify("❌ " + data.message);
+          }
+        } catch {
+          notify("❌ មានបញ្ហាពី Server");
+        }
+      };
+      xhr.onerror = () => {
+        btn.disabled = false;
+        notify("❌ មិនអាចភ្ជាប់ទៅ Server បានទេ");
+      };
+      xhr.send(fd);
+    });
+
+    // 3. ទាញ និងបង្ហាញបញ្ជីរឿង
+    async function loadVideos() {
+      const res = await fetch("/api/dramas");
+      const data = await res.json();
+      allDramas = data.ok && Array.isArray(data.dramas) ? data.dramas : [];
+      renderVideos();
+    }
+
+    function renderVideos() {
+      const box = document.getElementById("videoList");
+      const q = document.getElementById("searchInput").value.trim().toLowerCase();
+      const cat = document.getElementById("filterCat").value;
+
+      const filtered = allDramas.filter((d) => {
+        const matchCat = cat === "ALL" || d.cat === cat;
+        const matchQ = !q || d.title.toLowerCase().includes(q);
+        return matchCat && matchQ;
+      });
+
+      if (!filtered.length) {
+        box.innerHTML = `<p style="text-align:center;">មិនមានវីដេអូត្រូវនឹងការស្វែងរកទេ។</p>`;
+        return;
+      }
+
+      box.innerHTML = filtered.map((d) => {
+        const epCount = Array.isArray(d.episodes) ? d.episodes.length : (d.videoUrl ? 1 : 0);
+        return `
+          <div class="video-item">
+            <div class="item-top">
+              <input type="text" id="title-${d.id}" value="${d.title.replace(/"/g, '&quot;')}" />
+              <select id="cat-${d.id}">
+                ${CATS.map((c) => `<option value="${c}" ${d.cat === c ? "selected" : ""}>${c}</option>`).join("")}
+              </select>
+              <input type="number" step="0.1" id="rating-${d.id}" value="${d.rating}" />
+              <input type="number" id="eps-${d.id}" value="${d.totalEps}" min="1" />
+            </div>
+            <div class="item-actions">
+              <span class="ep-tag">🎞 មានវីដេអូ ${epCount} ភាគ ${d.posterUrl ? "• មាន Poster" : ""}</span>
+              <div style="display:flex;gap:6px;flex-wrap:wrap;">
+                <button class="btn btn-play" onclick="openPreview('${d.title.replace(/'/g, "\\'")}', '${d.videoUrl || ""}')">▶ មើល</button>
+                <button class="btn btn-ep" onclick="openEpModal('${d.id}', '${d.title.replace(/'/g, "\\'")}', ${epCount + 1})">➕ ភាគ</button>
+                <button class="btn btn-save" onclick="saveDrama('${d.id}')">រក្សាទុក</button>
+                <button class="btn btn-del" onclick="deleteDrama('${d.id}')">លុប</button>
+              </div>
+            </div>
+          </div>
+        `;
+      }).join("");
+    }
+
+    async function saveDrama(id) {
+      const res = await fetch(`/api/admin/dramas/${id}`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json", "x-admin-key": getKey() },
+        body: JSON.stringify({
+          adminKey: getKey(),
+          title: document.getElementById(`title-${id}`).value,
+          cat: document.getElementById(`cat-${id}`).value,
+          rating: document.getElementById(`rating-${id}`).value,
+          totalEps: document.getElementById(`eps-${id}`).value,
+        }),
+      });
+      const data = await res.json();
+      if (data.ok) {
+        notify(`✅ បានកែ / Move ទៅ [${data.drama.cat}]!`);
+        loadVideos();
+      } else {
+        notify("❌ " + data.message);
+      }
+    }
+
+    async function deleteDrama(id) {
+      if (!confirm("តើអ្នកពិតជាចង់លុបរឿង និងវីដេអូទាំងអស់ចេញពី Server មែនទេ?")) return;
+      const res = await fetch(`/api/admin/dramas/${id}`, {
+        method: "DELETE",
+        headers: { "Content-Type": "application/json", "x-admin-key": getKey() },
+        body: JSON.stringify({ adminKey: getKey() }),
+      });
+      const data = await res.json();
+      if (data.ok) {
+        notify("🗑 បានលុបរឿងចេញពី Server រួចរាល់!");
+        loadVideos();
+      } else {
+        notify("❌ " + data.message);
+      }
+    }
+
+    // Preview Modal
+    function openPreview(title, url) {
+      if (!url) return notify("រឿងនេះមិនទាន់មាន file វីដេអូទេ");
+      document.getElementById("previewTitle").textContent = title;
+      document.getElementById("previewPlayer").src = url;
+      document.getElementById("previewModal").classList.add("open");
+    }
+    function closePreview() {
+      const p = document.getElementById("previewPlayer");
+      p.pause();
+      p.src = "";
+      document.getElementById("previewModal").classList.remove("open");
+    }
+
+    // Add Episode Modal
+    function openEpModal(id, title, nextEp) {
+      document.getElementById("epDramaId").value = id;
+      document.getElementById("epModalTitle").textContent = `➕ បន្ថែមភាគថ្មី៖ ${title}`;
+      document.getElementById("epNum").value = nextEp;
+      document.getElementById("epModal").classList.add("open");
+    }
+    function closeEpModal() {
+      document.getElementById("epModal").classList.remove("open");
+    }
+
+    document.getElementById("epForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      if (!getKey()) return notify("❌ សូមវាយកូដសម្ងាត់ Admin ជាមុនសិន!");
+      const id = document.getElementById("epDramaId").value;
+      const fd = new FormData();
+      fd.append("adminKey", getKey());
+      fd.append("ep", document.getElementById("epNum").value);
+      fd.append("isVip", document.getElementById("epVip").value);
+      fd.append("video", document.getElementById("epVideo").files[0]);
+
+      notify("កំពុង Upload ភាគថ្មី...");
+      const res = await fetch(`/api/admin/dramas/${id}/episodes`, { method: "POST", body: fd });
+      const data = await res.json();
+      if (data.ok) {
+        notify("✅ បន្ថែមភាគថ្មីជោគជ័យ!");
+        document.getElementById("epForm").reset();
+        closeEpModal();
+        loadVideos();
+      } else {
+        notify("❌ " + data.message);
+      }
+    });
+
+    loadVideos();
+  </script>
+</body>
+</html>
