@@ -951,6 +951,10 @@
   </nav>
 
   <script>
+    // [CONFIG] ប្ដូរឈ្មោះ Bot Username និង Mini App Short Name ឱ្យត្រូវនឹង Bot របស់អ្នក
+    const TELEGRAM_BOT_USERNAME = "YOUR_BOT_USERNAME";
+    const TELEGRAM_APP_NAME = "app";
+
     const tg = window.Telegram?.WebApp;
     if (tg) {
       tg.ready();
@@ -1013,9 +1017,15 @@
       const raw = JSON.parse(localStorage.getItem(storageKey) || "null");
       if (raw && typeof raw.balanceCents === "number") {
         return {
-          ledger: Array.isArray(raw.ledger) ? raw.ledger : [],
+          balanceCents: raw.balanceCents,
+          streak: Number(raw.streak) || 0,
+          lastClaimDay: raw.lastClaimDay || "",
+          claimedToday: Boolean(raw.claimedToday),
+          favorites: Array.isArray(raw.favorites) ? raw.favorites : [],
+          unlocked: raw.unlocked && typeof raw.unlocked === "object" ? raw.unlocked : {},
+          lastWatched: raw.lastWatched || null,
           positions: raw.positions && typeof raw.positions === "object" ? raw.positions : {},
-          ...raw
+          ledger: Array.isArray(raw.ledger) ? raw.ledger : []
         };
       }
       const v2 = JSON.parse(localStorage.getItem("ai_drama_state_v2") || "null");
@@ -1256,7 +1266,7 @@
         : `<div class="empty-state">📚 មិនទាន់មានរឿងដែលអ្នកបានរក្សាទុកទេ<br>ចុចរូប ♡ លើរឿងណាមួយដើម្បីរក្សាទុក</div>`;
     }
 
-    // Daily Check-in
+    // Daily Check-in (Preserves existing balance & streak — never resets)
     async function syncCheckinFromServer() {
       try {
         const res = await fetch("/api/checkin/status", {
@@ -1267,9 +1277,17 @@
         if (!res.ok) return false;
         const data = await res.json();
         if (!data?.ok) return false;
-        state.balanceCents = Math.round((Number(data.balance) || 0) * 100);
-        state.streak = (Number(data.streak) || 0) % 7;
-        state.claimedToday = Boolean(data.claimedToday);
+
+        const serverCents = Math.round((Number(data.balance) || 0) * 100);
+        const serverStreak = Number(data.streak);
+        const serverClaimed = Boolean(data.claimedToday);
+
+        // រក្សាសមតុល្យខ្ពស់ជាងបណ្ដោះអាសន្ន បើ server មិនទាន់ sync តម្លៃពេញលេញ (កុំឱ្យធ្លាក់ពី $0.04 មក $0.02)
+        state.balanceCents = Math.max(Number(state.balanceCents) || 0, serverCents);
+        if (Number.isFinite(serverStreak)) {
+          state.streak = serverStreak >= state.streak ? (serverStreak % 7) : state.streak;
+        }
+        state.claimedToday = serverClaimed || state.lastClaimDay === localDayKey();
         serverSynced = true;
         saveState();
         return true;
@@ -1326,6 +1344,7 @@
       claimBtn.disabled = true;
       haptic();
 
+      const currentIdx = Math.max(0, Math.min(6, (Number(state.streak) || 0) % 7));
       let networkFailed = false;
       try {
         const res = await fetch("/api/checkin/claim", {
@@ -1343,9 +1362,12 @@
         }
         const data = await res.json();
         if (data?.ok) {
-          const reward = Number(data.rewardCents ?? rewardCents[0]);
-          state.balanceCents = Math.round((Number(data.balance) || 0) * 100);
-          state.streak = (Number(data.streak) || 0) % 7;
+          const reward = Number(data.rewardCents ?? rewardCents[currentIdx]);
+          const serverBalanceCents = Math.round((Number(data.balance) || 0) * 100);
+          const expectedMinCents = (Number(state.balanceCents) || 0) + reward;
+          state.balanceCents = serverBalanceCents >= expectedMinCents ? serverBalanceCents : expectedMinCents;
+          state.streak = (Number(data.streak) || currentIdx + 1) % 7;
+          state.lastClaimDay = localDayKey();
           state.claimedToday = true;
           serverSynced = true;
           pushLedger("ចុះវត្តមានប្រចាំថ្ងៃ", reward);
@@ -1365,7 +1387,6 @@
         return;
       }
 
-      const currentIdx = Math.max(0, Math.min(6, (Number(state.streak) || 0) % 7));
       const cents = rewardCents[currentIdx];
       state.balanceCents += cents;
       state.lastClaimDay = localDayKey();
@@ -1574,17 +1595,63 @@
       unlocking = false;
     }
 
+    // Mini App Deep Link Share
+    function buildMiniAppShareLink(dramaId, epNum) {
+      const payload = `drama_${encodeURIComponent(dramaId)}_ep_${Number(epNum) || 1}`;
+      if (TELEGRAM_BOT_USERNAME && TELEGRAM_BOT_USERNAME !== "YOUR_BOT_USERNAME") {
+        return TELEGRAM_APP_NAME
+          ? `https://t.me/${TELEGRAM_BOT_USERNAME}/${TELEGRAM_APP_NAME}?startapp=${payload}`
+          : `https://t.me/${TELEGRAM_BOT_USERNAME}?startapp=${payload}`;
+      }
+      const url = new URL(window.location.href);
+      url.searchParams.set("drama", dramaId);
+      url.searchParams.set("ep", String(epNum || 1));
+      return url.toString();
+    }
+
     function shareCurrentDrama() {
       if (!currentDrama) return;
       haptic();
-      const text = `មើល ${currentDrama.title} (EP ${currentEp}) លើ AI_DRAMA!`;
-      try {
-        if (navigator.clipboard?.writeText) {
-          navigator.clipboard.writeText(text).catch(() => {});
+      const link = buildMiniAppShareLink(currentDrama.id, currentEp);
+      if (navigator.clipboard?.writeText) {
+        navigator.clipboard.writeText(link)
+          .then(() => showToast("🔗 បានចម្លង Link ចូលមើលរឿង"))
+          .catch(() => showToast(link));
+      } else {
+        const ta = document.createElement("textarea");
+        ta.value = link;
+        ta.style.position = "fixed";
+        ta.style.opacity = "0";
+        document.body.appendChild(ta);
+        ta.select();
+        try {
+          document.execCommand("copy");
+          showToast("🔗 បានចម្លង Link ចូលមើលរឿង");
+        } catch (_) {
+          showToast(link);
         }
-        showToast("🔗 បានចម្លងអត្ថបទចែករំលែក");
-      } catch (_) {
-        showToast(text);
+        document.body.removeChild(ta);
+      }
+    }
+
+    function openFromStartParam() {
+      if (!dramas.length) return;
+      const startParam = tg?.initDataUnsafe?.start_param || "";
+      if (startParam) {
+        const match = String(startParam).match(/^drama_(.+)_ep_(\d+)$/);
+        if (match) {
+          const dramaId = decodeURIComponent(match[1]);
+          const epNum = Number(match[2]) || 1;
+          if (dramas.some(d => d.id === dramaId)) {
+            openPlayer(dramaId, epNum);
+            return;
+          }
+        }
+      }
+      const qs = new URLSearchParams(window.location.search);
+      const qDrama = qs.get("drama");
+      if (qDrama && dramas.some(d => d.id === qDrama)) {
+        openPlayer(qDrama, Number(qs.get("ep")) || 1);
       }
     }
 
@@ -1699,6 +1766,7 @@
       renderContinueWatching();
       renderDramas();
       renderLibrary();
+      openFromStartParam();
     }
 
     saveState();
