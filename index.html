@@ -480,6 +480,33 @@
       color: var(--muted);
     }
 
+    /* Skeleton */
+    .skeleton-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      overflow: hidden;
+    }
+
+    .skeleton-thumb {
+      aspect-ratio: 2 / 3;
+      background: linear-gradient(90deg, #161126 25%, #241b3d 50%, #161126 75%);
+      background-size: 200% 100%;
+      animation: shimmer 1.2s infinite;
+    }
+
+    .skeleton-line {
+      height: 12px;
+      margin: 10px;
+      border-radius: 6px;
+      background: #241b3d;
+    }
+
+    @keyframes shimmer {
+      0% { background-position: 200% 0; }
+      100% { background-position: -200% 0; }
+    }
+
     /* Empty State */
     .empty-state {
       grid-column: 1 / -1;
@@ -500,6 +527,26 @@
       padding: 16px;
       margin-bottom: 14px;
     }
+
+    .ledger-list {
+      margin-top: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .ledger-item {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 9px 11px;
+      border-radius: 10px;
+      background: var(--surface-2);
+      font-size: 12px;
+    }
+
+    .ledger-amount.pos { color: var(--green); font-weight: 700; }
+    .ledger-amount.neg { color: var(--red); font-weight: 700; }
 
     /* Floating Widget */
     .float-widget {
@@ -686,6 +733,19 @@
       display: inline-flex;
     }
 
+    .auto-next-bar {
+      margin-top: 8px;
+      padding: 8px 12px;
+      border-radius: 10px;
+      background: rgba(236, 72, 153, 0.14);
+      border: 1px solid rgba(236, 72, 153, 0.35);
+      font-size: 12px;
+      display: none;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
     .player-controls {
       display: flex;
       gap: 8px;
@@ -763,7 +823,7 @@
   <!-- Header -->
   <header class="topbar">
     <div class="brand">
-      <img src="/logo.png" alt="AI_Drama" class="brand-logo-img" />
+      <img src="/logo.png" alt="AI_Drama" class="brand-logo-img" onerror="this.style.display='none'" />
       <div>
         <div class="brand-name">AI_DRAMA</div>
         <div class="brand-sub" id="userSub">Mini App</div>
@@ -787,7 +847,7 @@
       <!-- Continue Watching -->
       <div id="continueBox"></div>
 
-      <input class="search-box" id="searchInput" type="text" placeholder="🔍 ស្វែងរករឿងភាគ..." oninput="renderDramas()" />
+      <input class="search-box" id="searchInput" type="text" placeholder="🔍 ស្វែងរករឿងភាគ..." oninput="onSearchInput()" />
 
       <div class="chips" id="categoryChips">
         <button class="chip active" data-cat="ទាំងអស់" onclick="setCategory(this)">ទាំងអស់</button>
@@ -817,7 +877,8 @@
       <div class="panel">
         <h3 id="infoTitle" style="margin-top: 0;">ព័ត៌មាន</h3>
         <p id="infoBody" style="color: var(--muted); font-size: 13px; line-height: 1.6;"></p>
-        <button class="btn-gradient" style="width: 100%;" onclick="openCheckin()">📅 បើកប្រតិទិនចុះវត្តមាន ៧ ថ្ងៃ</button>
+        <div id="infoExtra"></div>
+        <button class="btn-gradient" style="width: 100%; margin-top: 10px;" onclick="openCheckin()">📅 បើកប្រតិទិនចុះវត្តមាន ៧ ថ្ងៃ</button>
       </div>
     </section>
   </main>
@@ -860,13 +921,21 @@
       <div class="video-box" id="playerScreen"></div>
       <button class="exit-fs-btn" id="exitFsBtn" onclick="exitPseudoFullscreen()">✕ ចាកចេញពី Fullscreen</button>
 
+      <div class="auto-next-bar" id="autoNextBar">
+        <span id="autoNextText">កំពុងប្ដូរទៅភាគបន្ទាប់...</span>
+        <button class="btn-secondary" style="padding: 4px 10px;" onclick="cancelAutoNext()">បោះបង់</button>
+      </div>
+
       <div class="player-controls">
         <button class="btn-secondary" onclick="stepEpisode(-1)">⏮ ភាគមុន</button>
         <button class="btn-secondary" onclick="toggleVideoFullscreen()">⛶ Fullscreen</button>
         <button class="btn-secondary" onclick="stepEpisode(1)">ភាគបន្ទាប់ ⏭</button>
       </div>
 
-      <div style="font-size: 12px; margin-top: 12px; color: var(--muted);">ជ្រើសរើសភាគ</div>
+      <div style="display: flex; align-items: center; justify-content: space-between; margin-top: 12px;">
+        <span style="font-size: 12px; color: var(--muted);">ជ្រើសរើសភាគ</span>
+        <button class="checkin-link" onclick="shareCurrentDrama()">🔗 ចែករំលែក</button>
+      </div>
       <div class="ep-grid" id="epGrid"></div>
 
       <button class="btn-gradient" style="width: 100%;" onclick="closePlayer()">បិទ</button>
@@ -930,8 +999,8 @@
       : "Test Mode";
 
     let dramas = [];
+    let isLoadingDramas = true;
 
-    // [UPDATED] Cents-based rewards + user-scoped local state + server sync support
     const rewardCents = [2, 2, 3, 3, 5, 5, 50];
     const storageKey = `ai_drama_state_v3_${userKey}`;
 
@@ -942,7 +1011,13 @@
 
     function loadLocalState() {
       const raw = JSON.parse(localStorage.getItem(storageKey) || "null");
-      if (raw && typeof raw.balanceCents === "number") return raw;
+      if (raw && typeof raw.balanceCents === "number") {
+        return {
+          ledger: Array.isArray(raw.ledger) ? raw.ledger : [],
+          positions: raw.positions && typeof raw.positions === "object" ? raw.positions : {},
+          ...raw
+        };
+      }
       const v2 = JSON.parse(localStorage.getItem("ai_drama_state_v2") || "null");
       return {
         balanceCents: v2 ? Math.round((Number(v2.balance) || 0) * 100) : 0,
@@ -951,7 +1026,9 @@
         claimedToday: false,
         favorites: Array.isArray(v2?.favorites) ? v2.favorites : [],
         unlocked: v2?.unlocked && typeof v2.unlocked === "object" ? v2.unlocked : {},
-        lastWatched: v2?.lastWatched || null
+        lastWatched: v2?.lastWatched || null,
+        positions: {},
+        ledger: []
       };
     }
 
@@ -962,9 +1039,28 @@
       return `$${(Math.max(0, Number(cents) || 0) / 100).toFixed(2)}`;
     }
 
+    function pushLedger(title, deltaCents) {
+      state.ledger = Array.isArray(state.ledger) ? state.ledger : [];
+      state.ledger.unshift({
+        title,
+        deltaCents,
+        at: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })
+      });
+      state.ledger = state.ledger.slice(0, 20);
+    }
+
+    function renderInfoTabIfActive() {
+      if (document.getElementById("nav-wallet")?.classList.contains("active")) {
+        renderWalletView();
+      } else if (document.getElementById("nav-profile")?.classList.contains("active")) {
+        renderProfileView();
+      }
+    }
+
     function saveState() {
       localStorage.setItem(storageKey, JSON.stringify(state));
       document.getElementById("coinBtn").textContent = formatMoneyFromCents(state.balanceCents);
+      renderInfoTabIfActive();
     }
 
     function isClaimedToday() {
@@ -993,8 +1089,8 @@
             <div class="hero-overlay"></div>
             <div class="hero-content">
               <span class="lang-badge">🎬 AI_DRAMA</span>
-              <h2 class="hero-title">មិនទាន់មានរឿងដែលបាន Post ទេ</h2>
-              <div class="hero-meta">សូម Upload រឿងដំបូងពី Admin Panel</div>
+              <h2 class="hero-title">${isLoadingDramas ? "កំពុងផ្ទុករឿង..." : "មិនទាន់មានរឿងដែលបាន Post ទេ"}</h2>
+              <div class="hero-meta">${isLoadingDramas ? "សូមរង់ចាំបន្តិច" : "សូម Upload រឿងដំបូងពី Admin Panel"}</div>
             </div>
           </div>
         `;
@@ -1057,11 +1153,13 @@
       const total = Math.max(1, Number(d.totalEps) || 1);
       const ep = Math.min(total, Math.max(1, Number(state.lastWatched.ep) || 1));
       const pct = Math.min(100, Math.round((ep / total) * 100));
+      const sec = Math.floor(Number(state.positions?.[`${d.id}_${ep}`]) || 0);
+      const secLabel = sec > 0 ? ` • ${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, "0")}` : "";
       box.innerHTML = `
         <div class="continue-card" onclick="openPlayer('${escapeHtml(d.id)}', ${ep})">
           <div class="continue-info">
             <div class="continue-title">▶ មើលបន្ត៖ ${escapeHtml(d.title)}</div>
-            <div class="continue-sub">ភាគ ${ep} / ${total} (${pct}%)</div>
+            <div class="continue-sub">ភាគ ${ep} / ${total} (${pct}%)${secLabel}</div>
             <div class="progress-bar"><div class="progress-fill" style="width:${pct}%"></div></div>
           </div>
           <span style="color: var(--pink); font-size: 18px;">›</span>
@@ -1071,6 +1169,12 @@
 
     // Category & Grid
     let activeCat = "ទាំងអស់";
+    let searchTimer;
+
+    function onSearchInput() {
+      clearTimeout(searchTimer);
+      searchTimer = setTimeout(renderDramas, 150);
+    }
 
     function setCategory(el) {
       haptic();
@@ -1115,9 +1219,24 @@
       `;
     }
 
+    function skeletonGridHTML(count = 4) {
+      return Array.from({ length: count }, () => `
+        <div class="skeleton-card">
+          <div class="skeleton-thumb"></div>
+          <div class="skeleton-line"></div>
+        </div>
+      `).join("");
+    }
+
     function renderDramas() {
       const q = document.getElementById("searchInput").value.trim().toLowerCase();
       const grid = document.getElementById("dramaGrid");
+
+      if (isLoadingDramas && dramas.length === 0) {
+        grid.innerHTML = skeletonGridHTML(4);
+        return;
+      }
+
       const filtered = dramas.filter(d => {
         const matchCat = activeCat === "ទាំងអស់" || d.cat === activeCat;
         const matchText = !q || String(d.title || "").toLowerCase().includes(q);
@@ -1149,7 +1268,7 @@
         const data = await res.json();
         if (!data?.ok) return false;
         state.balanceCents = Math.round((Number(data.balance) || 0) * 100);
-        state.streak = Number(data.streak) || 0;
+        state.streak = (Number(data.streak) || 0) % 7;
         state.claimedToday = Boolean(data.claimedToday);
         serverSynced = true;
         saveState();
@@ -1161,7 +1280,7 @@
 
     function renderCheckinModal() {
       const claimed = isClaimedToday();
-      const currentIdx = Math.max(0, Math.min(6, Number(state.streak) || 0));
+      const currentIdx = Math.max(0, Math.min(6, (Number(state.streak) || 0) % 7));
       document.getElementById("streakHeading").textContent = `ថ្ងៃទី ${currentIdx + 1} នៃ 7`;
 
       const grid = document.getElementById("daysGrid");
@@ -1203,46 +1322,78 @@
     async function claimReward() {
       if (claiming || isClaimedToday()) return;
       claiming = true;
-      document.getElementById("claimBtn").disabled = true;
+      const claimBtn = document.getElementById("claimBtn");
+      claimBtn.disabled = true;
       haptic();
 
+      let networkFailed = false;
       try {
         const res = await fetch("/api/checkin/claim", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ initData: tg?.initData || "", userId: user?.id || null })
         });
-        if (res.ok) {
-          const data = await res.json();
-          if (data?.ok) {
-            state.balanceCents = Math.round((Number(data.balance) || 0) * 100);
-            state.streak = Number(data.streak) || 0;
-            state.claimedToday = true;
-            serverSynced = true;
-            saveState();
-            renderCheckinModal();
-            showToast(`🎉 ទទួលបាន +${formatMoneyFromCents(data.rewardCents ?? rewardCents[0])} ដោយជោគជ័យ!`);
-            claiming = false;
-            return;
-          }
+        if (!res.ok) {
+          networkFailed = res.status >= 500;
+          const errData = await res.json().catch(() => ({}));
+          showToast(errData?.message || "មិនអាចទទួលរង្វាន់បានទេ");
+          claiming = false;
+          renderCheckinModal();
+          return;
         }
-      } catch (_) {}
+        const data = await res.json();
+        if (data?.ok) {
+          const reward = Number(data.rewardCents ?? rewardCents[0]);
+          state.balanceCents = Math.round((Number(data.balance) || 0) * 100);
+          state.streak = (Number(data.streak) || 0) % 7;
+          state.claimedToday = true;
+          serverSynced = true;
+          pushLedger("ចុះវត្តមានប្រចាំថ្ងៃ", reward);
+          saveState();
+          renderCheckinModal();
+          showToast(`🎉 ទទួលបាន +${formatMoneyFromCents(reward)} ដោយជោគជ័យ!`);
+          claiming = false;
+          return;
+        }
+      } catch (_) {
+        networkFailed = true;
+      }
 
-      const currentIdx = Math.max(0, Math.min(6, Number(state.streak) || 0));
+      if (!networkFailed) {
+        claiming = false;
+        renderCheckinModal();
+        return;
+      }
+
+      const currentIdx = Math.max(0, Math.min(6, (Number(state.streak) || 0) % 7));
       const cents = rewardCents[currentIdx];
       state.balanceCents += cents;
       state.lastClaimDay = localDayKey();
       state.claimedToday = true;
       state.streak = (currentIdx + 1) % rewardCents.length;
+      pushLedger("ចុះវត្តមាន (Local Mode)", cents);
       saveState();
       renderCheckinModal();
       showToast(`🎉 ទទួលបាន +${formatMoneyFromCents(cents)} (Local Mode)`);
       claiming = false;
     }
 
-    // Video Player Modal (Multi-Episode + VIP + Fullscreen)
+    // Video Player Modal (Multi-Episode + VIP + Resume + Auto-Next + Fullscreen)
     let currentDrama = null;
     let currentEp = 1;
+    let autoNextTimer = null;
+
+    function clearAutoNext() {
+      if (autoNextTimer) {
+        clearInterval(autoNextTimer);
+        autoNextTimer = null;
+      }
+      document.getElementById("autoNextBar").style.display = "none";
+    }
+
+    function cancelAutoNext() {
+      clearAutoNext();
+    }
 
     function getEpisodeObj(drama, epNum) {
       if (Array.isArray(drama.episodes)) {
@@ -1259,12 +1410,14 @@
       return epNum <= 2;
     }
 
-    function openPlayer(dramaId, startEp = 1) {
+    function openPlayer(dramaId, startEp = null) {
       haptic();
+      clearAutoNext();
       currentDrama = dramas.find(d => d.id === dramaId);
       if (!currentDrama) return;
       const total = Math.max(1, Number(currentDrama.totalEps) || 1);
-      currentEp = Math.min(total, Math.max(1, Number(startEp) || 1));
+      const fallbackEp = startEp ?? (state.lastWatched?.dramaId === dramaId ? state.lastWatched.ep : 1);
+      currentEp = Math.min(total, Math.max(1, Number(fallbackEp) || 1));
       document.getElementById("playerTitle").textContent = currentDrama.title;
       document.getElementById("playerMeta").textContent = `${total} ភាគ • ⭐ ${currentDrama.rating || "9.2"} • ${currentDrama.cat || "និយាយខ្មែរ"}`;
       renderPlayerState();
@@ -1273,6 +1426,7 @@
 
     function renderPlayerState() {
       if (!currentDrama) return;
+      clearAutoNext();
       const screen = document.getElementById("playerScreen");
       const unlocked = isEpUnlocked(currentDrama, currentEp);
       const epObj = getEpisodeObj(currentDrama, currentEp);
@@ -1284,14 +1438,48 @@
             <div style="font-size: 32px; margin-bottom: 8px;">🔒</div>
             <div style="font-weight: 700; color: #fff; margin-bottom: 6px;">ភាគទី ${currentEp} ត្រូវការដោះសោ</div>
             <div style="font-size: 12px; color: var(--muted); margin-bottom: 12px;">ប្រើសមតុល្យ $0.05 ដើម្បីដោះសោភាគនេះ</div>
-            <button class="btn-gradient" onclick="unlockEp()">🔓 ដោះសោ ($0.05)</button>
+            <button class="btn-gradient" id="unlockEpBtn" onclick="unlockEp()">🔓 ដោះសោ ($0.05)</button>
           </div>
         `;
       } else if (isSafeMediaUrl(epUrl)) {
         state.lastWatched = { dramaId: currentDrama.id, ep: currentEp };
         saveState();
         renderContinueWatching();
-        screen.innerHTML = `<video src="${escapeHtml(epUrl)}" controls autoplay playsinline></video>`;
+        screen.innerHTML = `<video id="dramaVideo" src="${escapeHtml(epUrl)}" controls autoplay playsinline></video>`;
+        const video = document.getElementById("dramaVideo");
+        const posKey = `${currentDrama.id}_${currentEp}`;
+        const savedPos = Number(state.positions?.[posKey]) || 0;
+        if (savedPos > 2) {
+          video.addEventListener("loadedmetadata", () => {
+            if (savedPos < video.duration - 3) video.currentTime = savedPos;
+          }, { once: true });
+        }
+        video.addEventListener("timeupdate", () => {
+          if (video.currentTime > 1) {
+            state.positions = state.positions || {};
+            state.positions[posKey] = Math.floor(video.currentTime);
+            localStorage.setItem(storageKey, JSON.stringify(state));
+          }
+        });
+        video.addEventListener("ended", () => {
+          const total = Math.max(1, Number(currentDrama.totalEps) || 1);
+          if (currentEp < total) {
+            let left = 4;
+            const bar = document.getElementById("autoNextBar");
+            const txt = document.getElementById("autoNextText");
+            bar.style.display = "flex";
+            txt.textContent = `ប្ដូរទៅ EP ${currentEp + 1} ក្នុង ${left}s...`;
+            autoNextTimer = setInterval(() => {
+              left -= 1;
+              if (left <= 0) {
+                clearAutoNext();
+                stepEpisode(1);
+              } else {
+                txt.textContent = `ប្ដូរទៅ EP ${currentEp + 1} ក្នុង ${left}s...`;
+              }
+            }, 1000);
+          }
+        });
       } else {
         screen.innerHTML = `<div>មិនទាន់មានវីដេអូសម្រាប់ភាគទី ${currentEp} ទេ</div>`;
       }
@@ -1324,19 +1512,80 @@
       renderPlayerState();
     }
 
-    function unlockEp() {
-      if (!currentDrama) return;
+    let unlocking = false;
+    async function unlockEp() {
+      if (!currentDrama || unlocking) return;
       const costCents = 5;
-      if (state.balanceCents < costCents) {
-        showToast("សមតុល្យមិនគ្រប់គ្រាន់ទេ! ចុះវត្តមានដើម្បីទទួលបន្ថែម");
-        return;
+      unlocking = true;
+      const btn = document.getElementById("unlockEpBtn");
+      if (btn) btn.disabled = true;
+
+      let handledByServer = false;
+      try {
+        const res = await fetch("/api/episodes/unlock", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            initData: tg?.initData || "",
+            userId: user?.id || null,
+            dramaId: currentDrama.id,
+            ep: currentEp
+          })
+        });
+        if (res.status !== 404) {
+          handledByServer = true;
+          const data = await res.json().catch(() => ({}));
+          if (!res.ok || !data?.ok) {
+            showToast(data?.message || "សមតុល្យមិនគ្រប់គ្រាន់ទេ! ចុះវត្តមានដើម្បីទទួលបន្ថែម");
+            unlocking = false;
+            if (btn) btn.disabled = false;
+            return;
+          }
+          if (typeof data.balance === "number") {
+            state.balanceCents = Math.round(data.balance * 100);
+          } else {
+            state.balanceCents = Math.max(0, state.balanceCents - costCents);
+          }
+          state.unlocked[`${currentDrama.id}_${currentEp}`] = true;
+          pushLedger(`ដោះសោ ${currentDrama.title} EP ${currentEp}`, -costCents);
+          saveState();
+          renderPlayerState();
+          showToast(`🔓 បានដោះសោភាគទី ${currentEp}`);
+          unlocking = false;
+          return;
+        }
+      } catch (_) {}
+
+      if (!handledByServer) {
+        if (state.balanceCents < costCents) {
+          showToast("សមតុល្យមិនគ្រប់គ្រាន់ទេ! ចុះវត្តមានដើម្បីទទួលបន្ថែម");
+          unlocking = false;
+          if (btn) btn.disabled = false;
+          return;
+        }
+        haptic();
+        state.balanceCents -= costCents;
+        state.unlocked[`${currentDrama.id}_${currentEp}`] = true;
+        pushLedger(`ដោះសោ ${currentDrama.title} EP ${currentEp}`, -costCents);
+        saveState();
+        renderPlayerState();
+        showToast(`🔓 បានដោះសោភាគទី ${currentEp}`);
       }
+      unlocking = false;
+    }
+
+    function shareCurrentDrama() {
+      if (!currentDrama) return;
       haptic();
-      state.balanceCents -= costCents;
-      state.unlocked[`${currentDrama.id}_${currentEp}`] = true;
-      saveState();
-      renderPlayerState();
-      showToast(`🔓 បានដោះសោភាគទី ${currentEp}`);
+      const text = `មើល ${currentDrama.title} (EP ${currentEp}) លើ AI_DRAMA!`;
+      try {
+        if (navigator.clipboard?.writeText) {
+          navigator.clipboard.writeText(text).catch(() => {});
+        }
+        showToast("🔗 បានចម្លងអត្ថបទចែករំលែក");
+      } catch (_) {
+        showToast(text);
+      }
     }
 
     function exitPseudoFullscreen() {
@@ -1384,6 +1633,7 @@
     });
 
     function closePlayer() {
+      clearAutoNext();
       exitPseudoFullscreen();
       const video = document.querySelector("#playerScreen video");
       if (video) video.pause();
@@ -1391,6 +1641,30 @@
     }
 
     // Tabs
+    function renderWalletView() {
+      document.getElementById("infoTitle").textContent = "👛 កាបូបលុយរបស់ខ្ញុំ";
+      document.getElementById("infoBody").textContent =
+        `សមតុល្យបច្ចុប្បន្ន៖ ${formatMoneyFromCents(state.balanceCents)} • ចុះវត្តមានរៀងរាល់ថ្ងៃដើម្បីទទួលរង្វាន់ដល់ $0.50 នៅថ្ងៃទី 7 ។`;
+      const items = Array.isArray(state.ledger) ? state.ledger : [];
+      document.getElementById("infoExtra").innerHTML = items.length
+        ? `<div class="ledger-list">${items.map(it => `
+            <div class="ledger-item">
+              <span>${escapeHtml(it.title)} <span style="color:var(--muted);">(${escapeHtml(it.at || "")})</span></span>
+              <span class="ledger-amount ${it.deltaCents >= 0 ? "pos" : "neg"}">${it.deltaCents >= 0 ? "+" : "-"}${formatMoneyFromCents(Math.abs(it.deltaCents))}</span>
+            </div>
+          `).join("")}</div>`
+        : `<div style="color:var(--muted);font-size:12px;margin-top:8px;">មិនទាន់មានប្រវត្តិប្រតិបត្តិការទេ</div>`;
+    }
+
+    function renderProfileView() {
+      document.getElementById("infoTitle").textContent = "👤 ព័ត៌មានគណនី";
+      document.getElementById("infoBody").textContent =
+        user
+          ? `ឈ្មោះ៖ ${user.first_name} ${user.last_name || ""} • Telegram ID: ${user.id}`
+          : "កំពុងប្រើប្រាស់ក្នុង Test Mode (មិនទាន់មាន Telegram initData)។";
+      document.getElementById("infoExtra").innerHTML = "";
+    }
+
     function switchTab(tab) {
       haptic();
       ["home", "library", "wallet", "profile"].forEach(t => {
@@ -1402,22 +1676,14 @@
       document.getElementById("tab-info").style.display = (tab === "wallet" || tab === "profile") ? "block" : "none";
 
       if (tab === "library") renderLibrary();
-      if (tab === "wallet") {
-        document.getElementById("infoTitle").textContent = "👛 កាបូបលុយរបស់ខ្ញុំ";
-        document.getElementById("infoBody").textContent =
-          `សមតុល្យបច្ចុប្បន្ន៖ ${formatMoneyFromCents(state.balanceCents)} • ចុះវត្តមានរៀងរាល់ថ្ងៃដើម្បីទទួលរង្វាន់ដល់ $0.50 នៅថ្ងៃទី 7 ។`;
-      }
-      if (tab === "profile") {
-        document.getElementById("infoTitle").textContent = "👤 ព័ត៌មានគណនី";
-        document.getElementById("infoBody").textContent =
-          user
-            ? `ឈ្មោះ៖ ${user.first_name} ${user.last_name || ""} • Telegram ID: ${user.id}`
-            : "កំពុងប្រើប្រាស់ក្នុង Test Mode (មិនទាន់មាន Telegram initData)។";
-      }
+      if (tab === "wallet") renderWalletView();
+      if (tab === "profile") renderProfileView();
     }
 
     // Load real dramas from backend
     async function loadDramas() {
+      isLoadingDramas = true;
+      renderDramas();
       try {
         const res = await fetch("/api/dramas");
         const data = await res.json();
@@ -1426,6 +1692,8 @@
         }
       } catch (err) {
         console.error("Failed to load dramas:", err);
+      } finally {
+        isLoadingDramas = false;
       }
       renderHero();
       renderContinueWatching();
