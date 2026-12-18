@@ -276,6 +276,15 @@
       return keyInput.value.trim();
     }
 
+    function escapeHtml(value) {
+      return String(value ?? "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#39;");
+    }
+
     function notify(msg) {
       const t = document.getElementById("toast");
       t.textContent = msg;
@@ -284,22 +293,36 @@
       window._t = setTimeout(() => (t.style.display = "none"), 3000);
     }
 
+    async function parseJsonSafe(res) {
+      const text = await res.text();
+      try {
+        return JSON.parse(text);
+      } catch {
+        return { ok: false, message: `Server error (${res.status})` };
+      }
+    }
+
     // 1. ប្ដូរ Logo
     document.getElementById("logoForm").addEventListener("submit", async (e) => {
       e.preventDefault();
+      if (!getKey()) return notify("❌ សូមវាយកូដសម្ងាត់ Admin ជាមុនសិន!");
       const file = document.getElementById("logoFile").files[0];
       if (!file) return;
       const fd = new FormData();
       fd.append("adminKey", getKey());
       fd.append("logo", file);
-      const res = await fetch("/api/admin/logo", { method: "POST", body: fd });
-      const data = await res.json();
-      if (data.ok) {
-        document.getElementById("logoPreview").src = data.logoUrl;
-        document.getElementById("logoFile").value = "";
-        notify("✅ ប្ដូរ Profile / Logo ជោគជ័យ!");
-      } else {
-        notify("❌ " + data.message);
+      try {
+        const res = await fetch("/api/admin/logo", { method: "POST", body: fd });
+        const data = await parseJsonSafe(res);
+        if (res.ok && data.ok) {
+          document.getElementById("logoPreview").src = data.logoUrl;
+          document.getElementById("logoFile").value = "";
+          notify("✅ ប្ដូរ Profile / Logo ជោគជ័យ!");
+        } else {
+          notify("❌ " + (data.message || "មិនអាចប្ដូរ Logo បានទេ"));
+        }
+      } catch {
+        notify("❌ មិនអាចភ្ជាប់ទៅ Server បានទេ");
       }
     });
 
@@ -341,17 +364,17 @@
         btn.disabled = false;
         try {
           const data = JSON.parse(xhr.responseText);
-          if (data.ok) {
+          if (xhr.status >= 200 && xhr.status < 300 && data.ok) {
             document.getElementById("uploadForm").reset();
             txt.textContent = "✅ Upload ជោគជ័យ!";
             notify(`✅ Post "${data.drama.title}" ជោគជ័យ!`);
             loadVideos();
           } else {
-            txt.textContent = "❌ " + data.message;
-            notify("❌ " + data.message);
+            txt.textContent = "❌ " + (data.message || "Upload បរាជ័យ");
+            notify("❌ " + (data.message || "Upload បរាជ័យ"));
           }
         } catch {
-          notify("❌ មានបញ្ហាពី Server");
+          notify(`❌ មានបញ្ហាពី Server (${xhr.status})`);
         }
       };
       xhr.onerror = () => {
@@ -363,9 +386,13 @@
 
     // 3. ទាញ និងបង្ហាញបញ្ជីរឿង
     async function loadVideos() {
-      const res = await fetch("/api/dramas");
-      const data = await res.json();
-      allDramas = data.ok && Array.isArray(data.dramas) ? data.dramas : [];
+      try {
+        const res = await fetch("/api/dramas");
+        const data = await parseJsonSafe(res);
+        allDramas = res.ok && data.ok && Array.isArray(data.dramas) ? data.dramas : [];
+      } catch {
+        allDramas = [];
+      }
       renderVideos();
     }
 
@@ -376,7 +403,7 @@
 
       const filtered = allDramas.filter((d) => {
         const matchCat = cat === "ALL" || d.cat === cat;
-        const matchQ = !q || d.title.toLowerCase().includes(q);
+        const matchQ = !q || String(d.title || "").toLowerCase().includes(q);
         return matchCat && matchQ;
       });
 
@@ -387,23 +414,24 @@
 
       box.innerHTML = filtered.map((d) => {
         const epCount = Array.isArray(d.episodes) ? d.episodes.length : (d.videoUrl ? 1 : 0);
+        const safeId = escapeHtml(d.id);
         return `
-          <div class="video-item">
+          <div class="video-item" data-id="${safeId}">
             <div class="item-top">
-              <input type="text" id="title-${d.id}" value="${d.title.replace(/"/g, '&quot;')}" />
-              <select id="cat-${d.id}">
-                ${CATS.map((c) => `<option value="${c}" ${d.cat === c ? "selected" : ""}>${c}</option>`).join("")}
+              <input type="text" id="title-${safeId}" value="${escapeHtml(d.title)}" />
+              <select id="cat-${safeId}">
+                ${CATS.map((c) => `<option value="${escapeHtml(c)}" ${d.cat === c ? "selected" : ""}>${escapeHtml(c)}</option>`).join("")}
               </select>
-              <input type="number" step="0.1" id="rating-${d.id}" value="${d.rating}" />
-              <input type="number" id="eps-${d.id}" value="${d.totalEps}" min="1" />
+              <input type="number" step="0.1" id="rating-${safeId}" value="${escapeHtml(d.rating)}" />
+              <input type="number" id="eps-${safeId}" value="${escapeHtml(d.totalEps)}" min="1" />
             </div>
             <div class="item-actions">
               <span class="ep-tag">🎞 មានវីដេអូ ${epCount} ភាគ ${d.posterUrl ? "• មាន Poster" : ""}</span>
               <div style="display:flex;gap:6px;flex-wrap:wrap;">
-                <button class="btn btn-play" onclick="openPreview('${d.title.replace(/'/g, "\\'")}', '${d.videoUrl || ""}')">▶ មើល</button>
-                <button class="btn btn-ep" onclick="openEpModal('${d.id}', '${d.title.replace(/'/g, "\\'")}', ${epCount + 1})">➕ ភាគ</button>
-                <button class="btn btn-save" onclick="saveDrama('${d.id}')">រក្សាទុក</button>
-                <button class="btn btn-del" onclick="deleteDrama('${d.id}')">លុប</button>
+                <button type="button" class="btn btn-play" data-action="preview" data-id="${safeId}">▶ មើល</button>
+                <button type="button" class="btn btn-ep" data-action="ep" data-id="${safeId}" data-next-ep="${epCount + 1}">➕ ភាគ</button>
+                <button type="button" class="btn btn-save" data-action="save" data-id="${safeId}">រក្សាទុក</button>
+                <button type="button" class="btn btn-del" data-action="delete" data-id="${safeId}">លុប</button>
               </div>
             </div>
           </div>
@@ -411,40 +439,69 @@
       }).join("");
     }
 
+    document.getElementById("videoList").addEventListener("click", (e) => {
+      const btn = e.target.closest("button[data-action]");
+      if (!btn) return;
+      const id = btn.dataset.id;
+      const drama = allDramas.find((d) => String(d.id) === String(id));
+      if (!drama) return;
+
+      const action = btn.dataset.action;
+      if (action === "preview") {
+        openPreview(drama.title, drama.videoUrl || "");
+      } else if (action === "ep") {
+        openEpModal(drama.id, drama.title, Number(btn.dataset.nextEp) || 1);
+      } else if (action === "save") {
+        saveDrama(drama.id);
+      } else if (action === "delete") {
+        deleteDrama(drama.id);
+      }
+    });
+
     async function saveDrama(id) {
-      const res = await fetch(`/api/admin/dramas/${id}`, {
-        method: "PUT",
-        headers: { "Content-Type": "application/json", "x-admin-key": getKey() },
-        body: JSON.stringify({
-          adminKey: getKey(),
-          title: document.getElementById(`title-${id}`).value,
-          cat: document.getElementById(`cat-${id}`).value,
-          rating: document.getElementById(`rating-${id}`).value,
-          totalEps: document.getElementById(`eps-${id}`).value,
-        }),
-      });
-      const data = await res.json();
-      if (data.ok) {
-        notify(`✅ បានកែ / Move ទៅ [${data.drama.cat}]!`);
-        loadVideos();
-      } else {
-        notify("❌ " + data.message);
+      if (!getKey()) return notify("❌ សូមវាយកូដសម្ងាត់ Admin ជាមុនសិន!");
+      try {
+        const res = await fetch(`/api/admin/dramas/${encodeURIComponent(id)}`, {
+          method: "PUT",
+          headers: { "Content-Type": "application/json", "x-admin-key": getKey() },
+          body: JSON.stringify({
+            adminKey: getKey(),
+            title: document.getElementById(`title-${id}`).value,
+            cat: document.getElementById(`cat-${id}`).value,
+            rating: document.getElementById(`rating-${id}`).value,
+            totalEps: document.getElementById(`eps-${id}`).value,
+          }),
+        });
+        const data = await parseJsonSafe(res);
+        if (res.ok && data.ok) {
+          notify(`✅ បានកែ / Move ទៅ [${data.drama.cat}]!`);
+          loadVideos();
+        } else {
+          notify("❌ " + (data.message || "មិនអាចរក្សាទុកបានទេ"));
+        }
+      } catch {
+        notify("❌ មិនអាចភ្ជាប់ទៅ Server បានទេ");
       }
     }
 
     async function deleteDrama(id) {
+      if (!getKey()) return notify("❌ សូមវាយកូដសម្ងាត់ Admin ជាមុនសិន!");
       if (!confirm("តើអ្នកពិតជាចង់លុបរឿង និងវីដេអូទាំងអស់ចេញពី Server មែនទេ?")) return;
-      const res = await fetch(`/api/admin/dramas/${id}`, {
-        method: "DELETE",
-        headers: { "Content-Type": "application/json", "x-admin-key": getKey() },
-        body: JSON.stringify({ adminKey: getKey() }),
-      });
-      const data = await res.json();
-      if (data.ok) {
-        notify("🗑 បានលុបរឿងចេញពី Server រួចរាល់!");
-        loadVideos();
-      } else {
-        notify("❌ " + data.message);
+      try {
+        const res = await fetch(`/api/admin/dramas/${encodeURIComponent(id)}`, {
+          method: "DELETE",
+          headers: { "Content-Type": "application/json", "x-admin-key": getKey() },
+          body: JSON.stringify({ adminKey: getKey() }),
+        });
+        const data = await parseJsonSafe(res);
+        if (res.ok && data.ok) {
+          notify("🗑 បានលុបរឿងចេញពី Server រួចរាល់!");
+          loadVideos();
+        } else {
+          notify("❌ " + (data.message || "មិនអាចលុបបានទេ"));
+        }
+      } catch {
+        notify("❌ មិនអាចភ្ជាប់ទៅ Server បានទេ");
       }
     }
 
@@ -484,15 +541,19 @@
       fd.append("video", document.getElementById("epVideo").files[0]);
 
       notify("កំពុង Upload ភាគថ្មី...");
-      const res = await fetch(`/api/admin/dramas/${id}/episodes`, { method: "POST", body: fd });
-      const data = await res.json();
-      if (data.ok) {
-        notify("✅ បន្ថែមភាគថ្មីជោគជ័យ!");
-        document.getElementById("epForm").reset();
-        closeEpModal();
-        loadVideos();
-      } else {
-        notify("❌ " + data.message);
+      try {
+        const res = await fetch(`/api/admin/dramas/${encodeURIComponent(id)}/episodes`, { method: "POST", body: fd });
+        const data = await parseJsonSafe(res);
+        if (res.ok && data.ok) {
+          notify("✅ បន្ថែមភាគថ្មីជោគជ័យ!");
+          document.getElementById("epForm").reset();
+          closeEpModal();
+          loadVideos();
+        } else {
+          notify("❌ " + (data.message || "Upload ភាគបរាជ័យ"));
+        }
+      } catch {
+        notify("❌ មិនអាចភ្ជាប់ទៅ Server បានទេ");
       }
     });
 
