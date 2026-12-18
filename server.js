@@ -1,5 +1,6 @@
 const express = require("express");
 const multer = require("multer");
+const crypto = require("crypto");
 const path = require("path");
 const fs = require("fs");
 
@@ -25,6 +26,7 @@ const BASE_DATA_DIR = process.env.DATA_DIR || __dirname;
 const UPLOADS_DIR = path.join(BASE_DATA_DIR, "uploads");
 const POSTERS_DIR = path.join(UPLOADS_DIR, "posters");
 const DATA_FILE = path.join(BASE_DATA_DIR, "dramas.json");
+const WALLETS_FILE = path.join(BASE_DATA_DIR, "wallets.json");
 const LOGO_FILE = path.join(BASE_DATA_DIR, "logo.png");
 const DEFAULT_LOGO_FILE = path.join(__dirname, "logo.png");
 
@@ -33,6 +35,9 @@ const DEFAULT_LOGO_FILE = path.join(__dirname, "logo.png");
 });
 if (!fs.existsSync(DATA_FILE)) {
   fs.writeFileSync(DATA_FILE, JSON.stringify([], null, 2));
+}
+if (!fs.existsSync(WALLETS_FILE)) {
+  fs.writeFileSync(WALLETS_FILE, JSON.stringify({}, null, 2));
 }
 if (!fs.existsSync(LOGO_FILE) && fs.existsSync(DEFAULT_LOGO_FILE)) {
   try {
@@ -116,6 +121,87 @@ function writeDramas(list) {
   const tmpFile = `${DATA_FILE}.tmp`;
   fs.writeFileSync(tmpFile, JSON.stringify(list, null, 2));
   fs.renameSync(tmpFile, DATA_FILE);
+}
+
+// --- Check-in & Wallet Persistence ---
+const REWARD_CENTS = [2, 2, 3, 3, 5, 5, 50];
+const EPISODE_UNLOCK_CENTS = 5;
+
+function readWallets() {
+  try {
+    const parsed = JSON.parse(fs.readFileSync(WALLETS_FILE, "utf8"));
+    return parsed && typeof parsed === "object" ? parsed : {};
+  } catch {
+    return {};
+  }
+}
+
+function writeWallets(map) {
+  const tmpFile = `${WALLETS_FILE}.tmp`;
+  fs.writeFileSync(tmpFile, JSON.stringify(map, null, 2));
+  fs.renameSync(tmpFile, WALLETS_FILE);
+}
+
+function getDayKey(offsetDays = 0) {
+  const d = new Date(Date.now() + offsetDays * 86400000);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+}
+
+function verifyTelegramInitData(initData) {
+  if (!initData || !BOT_TOKEN.includes(":")) return null;
+  try {
+    const params = new URLSearchParams(initData);
+    const hash = params.get("hash");
+    if (!hash) return null;
+    params.delete("hash");
+    const checkString = [...params.entries()]
+      .sort(([a], [b]) => a.localeCompare(b))
+      .map(([k, v]) => `${k}=${v}`)
+      .join("\n");
+    const secret = crypto.createHmac("sha256", "WebAppData").update(BOT_TOKEN).digest();
+    const computed = crypto.createHmac("sha256", secret).update(checkString).digest("hex");
+    if (computed !== hash) return null;
+    const userRaw = params.get("user");
+    if (!userRaw) return null;
+    const parsedUser = JSON.parse(userRaw);
+    return parsedUser?.id ? String(parsedUser.id) : null;
+  } catch {
+    return null;
+  }
+}
+
+function resolveWalletUserId(body = {}) {
+  const verified = verifyTelegramInitData(body.initData);
+  if (verified) return `tg_${verified}`;
+  if (body.userId) return `tg_${String(body.userId).replace(/[^a-zA-Z0-9_-]/g, "")}`;
+  return "guest";
+}
+
+function getOrCreateWallet(wallets, userId) {
+  if (!wallets[userId]) {
+    wallets[userId] = {
+      balanceCents: 0,
+      streak: 0,
+      lastClaimDay: "",
+      unlocked: {},
+    };
+  }
+  const w = wallets[userId];
+  w.balanceCents = Math.max(0, Number(w.balanceCents) || 0);
+  w.streak = Math.max(0, Math.min(7, Number(w.streak) || 0));
+  w.lastClaimDay = String(w.lastClaimDay || "");
+  w.unlocked = w.unlocked && typeof w.unlocked === "object" ? w.unlocked : {};
+  return w;
+}
+
+function normalizeStreakForDay(wallet) {
+  const today = getDayKey(0);
+  const yesterday = getDayKey(-1);
+  const claimedToday = wallet.lastClaimDay === today;
+  if (!claimedToday && wallet.lastClaimDay && wallet.lastClaimDay !== yesterday) {
+    wallet.streak = 0;
+  }
+  return { claimedToday, today };
 }
 
 function isPathInside(parent, target) {
@@ -207,6 +293,102 @@ app.get("/health", (_, res) =>
     botConfigured: BOT_TOKEN.includes(":"),
   })
 );
+
+// Check-in Status (រក្សា balance ពិតប្រាកដក្នុង wallets.json)
+app.post("/api/checkin/status", (req, res) => {
+  const userId = resolveWalletUserId(req.body);
+  const wallets = readWallets();
+  const wallet = getOrCreateWallet(wallets, userId);
+  const prevStreak = wallet.streak;
+  const { claimedToday } = normalizeStreakForDay(wallet);
+  if (wallet.streak !== prevStreak) {
+    writeWallets(wallets);
+  }
+  res.json({
+    ok: true,
+    balance: Number((wallet.balanceCents / 100).toFixed(2)),
+    balanceCents: wallet.balanceCents,
+    streak: wallet.streak,
+    claimedToday,
+  });
+});
+
+// Check-in Claim (បូក rewardCents ចូល balanceCents ពិតប្រាកដ)
+app.post("/api/checkin/claim", (req, res) => {
+  const userId = resolveWalletUserId(req.body);
+  const wallets = readWallets();
+  const wallet = getOrCreateWallet(wallets, userId);
+  const { claimedToday, today } = normalizeStreakForDay(wallet);
+
+  if (claimedToday) {
+    return res.status(409).json({
+      ok: false,
+      message: "បានទទួលរង្វាន់ថ្ងៃនេះរួចហើយ",
+      balance: Number((wallet.balanceCents / 100).toFixed(2)),
+      balanceCents: wallet.balanceCents,
+      streak: wallet.streak,
+      claimedToday: true,
+    });
+  }
+
+  const dayIdx = Math.max(0, Math.min(6, wallet.streak % REWARD_CENTS.length));
+  const rewardCents = REWARD_CENTS[dayIdx];
+  wallet.balanceCents += rewardCents;
+  wallet.streak = (dayIdx + 1) % REWARD_CENTS.length;
+  wallet.lastClaimDay = today;
+  writeWallets(wallets);
+
+  res.json({
+    ok: true,
+    rewardCents,
+    balance: Number((wallet.balanceCents / 100).toFixed(2)),
+    balanceCents: wallet.balanceCents,
+    streak: wallet.streak,
+    claimedToday: true,
+  });
+});
+
+// Unlock Episode using Wallet Balance
+app.post("/api/episodes/unlock", (req, res) => {
+  const dramaId = String(req.body?.dramaId || "").trim();
+  const epNum = Math.max(1, Number(req.body?.ep) || 1);
+  if (!dramaId) {
+    return res.status(400).json({ ok: false, message: "ខ្វះ dramaId" });
+  }
+
+  const userId = resolveWalletUserId(req.body);
+  const wallets = readWallets();
+  const wallet = getOrCreateWallet(wallets, userId);
+  const key = `${dramaId}_${epNum}`;
+
+  if (wallet.unlocked[key]) {
+    return res.json({
+      ok: true,
+      alreadyUnlocked: true,
+      balance: Number((wallet.balanceCents / 100).toFixed(2)),
+      balanceCents: wallet.balanceCents,
+    });
+  }
+
+  if (wallet.balanceCents < EPISODE_UNLOCK_CENTS) {
+    return res.status(400).json({
+      ok: false,
+      message: "សមតុល្យមិនគ្រប់គ្រាន់ទេ! ចុះវត្តមានដើម្បីទទួលបន្ថែម",
+      balance: Number((wallet.balanceCents / 100).toFixed(2)),
+      balanceCents: wallet.balanceCents,
+    });
+  }
+
+  wallet.balanceCents -= EPISODE_UNLOCK_CENTS;
+  wallet.unlocked[key] = true;
+  writeWallets(wallets);
+
+  res.json({
+    ok: true,
+    balance: Number((wallet.balanceCents / 100).toFixed(2)),
+    balanceCents: wallet.balanceCents,
+  });
+});
 
 // 1. ទាញបញ្ជីរឿងទាំងអស់
 app.get("/api/dramas", (_, res) => {
