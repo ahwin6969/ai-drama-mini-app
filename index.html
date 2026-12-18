@@ -527,7 +527,7 @@
       margin-bottom: 14px;
     }
 
-    /* Profile UI (matching reference) */
+    /* Profile UI */
     .profile-hero {
       background: radial-gradient(circle at 50% 0%, rgba(124, 58, 237, 0.25), rgba(20, 16, 34, 0.96) 72%);
       border: 1px solid var(--border);
@@ -1085,7 +1085,10 @@
         <h3 id="infoTitle" style="margin-top: 0;">ព័ត៌មាន</h3>
         <p id="infoBody" style="color: var(--muted); font-size: 13px; line-height: 1.6;"></p>
         <div id="infoExtra"></div>
-        <button class="btn-gradient" style="width: 100%; margin-top: 10px;" onclick="openCheckin()">📅 បើកប្រតិទិនចុះវត្តមាន ៧ ថ្ងៃ</button>
+        <div style="display:flex;gap:8px;margin-top:10px;">
+          <button class="btn-secondary" style="flex:1;" onclick="openPayModal()">💳 បញ្ចូលលុយ / VIP</button>
+          <button class="btn-gradient" style="flex:1;" onclick="openCheckin()">📅 ចុះវត្តមាន</button>
+        </div>
       </div>
     </section>
   </main>
@@ -1102,10 +1105,10 @@
       <button class="close-btn" onclick="closeVipModal()">✕</button>
       <div style="text-align: center;">
         <div style="font-size: 38px; margin-bottom: 4px;">👑</div>
-        <span class="checkin-pill">● សិទ្ធិពិសេស VIP</span>
+        <span class="checkin-pill" id="vipModalBadge">● សិទ្ធិពិសេស VIP</span>
         <h2 style="margin: 4px 0; font-size: 20px;">AI_DRAMA VIP Pass</h2>
-        <div style="font-size: 12px; color: var(--muted); margin-bottom: 14px;">
-          ដោះសោភាគពិសេសដោយប្រើសមតុល្យក្នុងកាបូប ឬប្រមូលពីការចុះវត្តមានប្រចាំថ្ងៃ។
+        <div id="vipModalDesc" style="font-size: 12px; color: var(--muted); margin-bottom: 14px;">
+          ដោះសោភាគពិសេសដោយប្រើសមតុល្យក្នុងកាបូប ឬទូទាត់តាម KHQR auto-sync។
         </div>
       </div>
 
@@ -1123,9 +1126,47 @@
       </div>
 
       <div style="display: flex; gap: 8px; margin-top: 14px;">
-        <button class="btn-secondary" style="flex: 1;" onclick="closeVipModal(); openCheckin();">🎁 ទៅចុះវត្តមាន</button>
-        <button class="btn-gradient" style="flex: 1;" onclick="closeVipModal(); switchTab('wallet');">👛 កាបូបលុយ</button>
+        <button class="btn-secondary" style="flex: 1;" onclick="closeVipModal(); openCheckin();">🎁 ចុះវត្តមាន</button>
+        <button class="btn-gradient" style="flex: 1;" onclick="closeVipModal(); openPayModal();">💳 ទិញ VIP / បញ្ចូលលុយ</button>
       </div>
+    </div>
+  </div>
+
+  <!-- Auto KHQR Payment Modal -->
+  <div class="modal-backdrop" id="payModal">
+    <div class="modal-card">
+      <button class="close-btn" onclick="closePayModal()">✕</button>
+      <div style="text-align:center;">
+        <span class="checkin-pill">● Auto KHQR Payment</span>
+        <h2 style="margin:4px 0;font-size:19px;">ទូទាត់ប្រាក់ • SOKMEAN KORB</h2>
+        <div id="payStatusText" style="font-size:12px;color:var(--muted);margin-bottom:10px;">
+          ស្កេន QR រួចចុច «ពិនិត្យការទូទាត់» ឬបើក Auto (20s)
+        </div>
+        <img src="/khqr-payment.png" alt="KHQR Payment" style="width:100%;max-width:240px;border-radius:14px;border:1px solid var(--border);" onerror="this.style.display='none'" />
+      </div>
+
+      <select id="payPlan" class="search-box" style="margin:12px 0 8px 0;border-radius:12px;padding:10px;">
+        <option value="topup_1|$1.00">បញ្ចូលលុយ — $1.00</option>
+        <option value="topup_5|$5.00">បញ្ចូលលុយ — $5.00</option>
+        <option value="vip_7d|$1.00">VIP 7 ថ្ងៃ — $1.00</option>
+        <option value="vip_30d|$3.00">VIP 30 ថ្ងៃ — $3.00</option>
+      </select>
+
+      <input id="bakongMd5Input" class="search-box" style="margin:0 0 8px 0;border-radius:12px;padding:10px;"
+        placeholder="MD5 (32 តួ ពី Dynamic KHQR)" />
+
+      <div style="display:flex;gap:8px;">
+        <button class="btn-gradient" style="flex:1;" onclick="verifyBakongNow()">⚡ ពិនិត្យការទូទាត់</button>
+        <button class="btn-secondary" onclick="toggleAutoBakongPoll()">Auto: <span id="autoPollState">OFF</span></button>
+      </div>
+
+      <hr style="border:none;border-top:1px solid var(--border);margin:14px 0;" />
+
+      <div style="font-size:12px;color:var(--muted);margin-bottom:6px;">ជម្រើសបម្រុង៖ ផ្ញើវិក្កយបត្រទៅ Admin</div>
+      <input id="receiptInput" type="file" accept="image/*" style="width:100%;font-size:12px;color:var(--muted);" />
+      <button class="btn-secondary" id="submitReceiptBtn" style="width:100%;margin-top:8px;" onclick="submitPaymentReceipt()">
+        📤 ផ្ញើវិក្កយបត្រ
+      </button>
     </div>
   </div>
 
@@ -1295,7 +1336,10 @@
           lastWatched: raw.lastWatched || null,
           positions: raw.positions && typeof raw.positions === "object" ? raw.positions : {},
           ledger: Array.isArray(raw.ledger) ? raw.ledger : [],
-          lang: raw.lang === "en" ? "en" : "km"
+          lang: raw.lang === "en" ? "en" : "km",
+          vipActive: Boolean(raw.vipActive),
+          vipExpiresAt: Number(raw.vipExpiresAt) || 0,
+          recentPayments: Array.isArray(raw.recentPayments) ? raw.recentPayments : []
         };
       }
       const v2 = JSON.parse(localStorage.getItem("ai_drama_state_v2") || "null");
@@ -1309,7 +1353,10 @@
         lastWatched: v2?.lastWatched || null,
         positions: {},
         ledger: [],
-        lang: "km"
+        lang: "km",
+        vipActive: false,
+        vipExpiresAt: 0,
+        recentPayments: []
       };
     }
 
@@ -1375,14 +1422,147 @@
       return `background: ${fallbackGrad};`;
     }
 
-    // VIP Modal
-    function openVipModal() {
+    // VIP & Payment Modals
+    async function syncWalletSummary() {
+      try {
+        const res = await fetch("/api/wallet/summary", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ initData: tg?.initData || "", userId: user?.id || null })
+        });
+        if (!res.ok) return;
+        const data = await res.json();
+        if (!data?.ok) return;
+        state.balanceCents = Math.max(0, Math.round((Number(data.balance) || 0) * 100));
+        state.vipActive = Boolean(data.vipActive);
+        state.vipExpiresAt = Number(data.vipExpiresAt) || 0;
+        state.recentPayments = Array.isArray(data.payments) ? data.payments : [];
+        saveState();
+      } catch (_) {}
+    }
+
+    async function openVipModal() {
       haptic();
+      await syncWalletSummary();
+      const badge = document.getElementById("vipModalBadge");
+      const desc = document.getElementById("vipModalDesc");
+      if (state.vipActive && state.vipExpiresAt > Date.now()) {
+        const expDate = new Date(state.vipExpiresAt).toLocaleDateString();
+        badge.textContent = "● VIP ACTIVE";
+        desc.textContent = `គណនី VIP របស់អ្នកកំពុងដំណើរការរហូតដល់ ${expDate}។`;
+      } else {
+        badge.textContent = "● សិទ្ធិពិសេស VIP";
+        desc.textContent = "ដោះសោភាគពិសេសដោយប្រើសមតុល្យក្នុងកាបូប ឬទូទាត់តាម KHQR auto-sync។";
+      }
       document.getElementById("vipModal").classList.add("open");
     }
 
     function closeVipModal() {
       document.getElementById("vipModal").classList.remove("open");
+    }
+
+    let bakongPollTimer = null;
+
+    function openPayModal() {
+      haptic();
+      document.getElementById("payStatusText").textContent = "ស្កេន QR រួចចុច «ពិនិត្យការទូទាត់» ឬបើក Auto (20s)";
+      document.getElementById("payModal").classList.add("open");
+    }
+
+    function closePayModal() {
+      stopBakongPoll();
+      document.getElementById("payModal").classList.remove("open");
+    }
+
+    function stopBakongPoll() {
+      if (bakongPollTimer) {
+        clearInterval(bakongPollTimer);
+        bakongPollTimer = null;
+      }
+      const el = document.getElementById("autoPollState");
+      if (el) el.textContent = "OFF";
+    }
+
+    function toggleAutoBakongPoll() {
+      haptic();
+      if (bakongPollTimer) {
+        stopBakongPoll();
+        return;
+      }
+      document.getElementById("autoPollState").textContent = "ON";
+      bakongPollTimer = setInterval(() => verifyBakongNow(true), 20000);
+      verifyBakongNow(true);
+    }
+
+    async function verifyBakongNow(silent = false) {
+      const md5 = (document.getElementById("bakongMd5Input")?.value || "").trim().toLowerCase();
+      if (!/^[a-f0-9]{32}$/.test(md5)) {
+        if (!silent) showToast("សូមបញ្ចូល MD5 32 តួពី Dynamic KHQR");
+        return;
+      }
+
+      const prevBalance = Number(state.balanceCents) || 0;
+      const prevVip = Boolean(state.vipActive);
+
+      try {
+        const res = await fetch("/api/payments/bakong/verify", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ md5 })
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok || !data?.ok) {
+          if (!silent) showToast(data?.message || "មិនទាន់ផ្ទៀងផ្ទាត់បានទេ");
+          return;
+        }
+
+        if (data.status === "paid") {
+          await syncWalletSummary();
+          const diff = Math.max(0, (Number(state.balanceCents) || 0) - prevBalance);
+          if (diff > 0) pushLedger("Bakong KHQR Auto Top-up", diff);
+          saveState();
+          stopBakongPoll();
+          showToast(diff > 0 ? `⚡ លុយចូល auto +${formatMoneyFromCents(diff)}` : "👑 VIP បានបើក auto");
+          closePayModal();
+        } else if (!silent) {
+          document.getElementById("payStatusText").textContent = "មិនទាន់ឃើញលុយចូលទេ — សូមព្យាយាមម្ដងទៀត";
+        } else if (!prevVip && state.vipActive) {
+          stopBakongPoll();
+          closePayModal();
+        }
+      } catch (_) {
+        if (!silent) showToast("បញ្ហាបណ្ដាញ");
+      }
+    }
+
+    async function submitPaymentReceipt() {
+      const input = document.getElementById("receiptInput");
+      const file = input?.files?.[0];
+      if (!file) return showToast("សូមជ្រើសរើសរូបវិក្កយបត្រ");
+
+      const btn = document.getElementById("submitReceiptBtn");
+      btn.disabled = true;
+      try {
+        const [plan, amount] = document.getElementById("payPlan").value.split("|");
+        const fd = new FormData();
+        fd.append("receipt", file);
+        fd.append("plan", plan);
+        fd.append("amount", amount);
+        fd.append("initData", tg?.initData || "");
+        fd.append("userId", user?.id || "");
+        fd.append("username", user?.username || "");
+
+        const res = await fetch("/api/payments/receipt", { method: "POST", body: fd });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok || !data?.ok) return showToast(data?.message || "ផ្ញើមិនបានទេ");
+
+        input.value = "";
+        await syncWalletSummary();
+        showToast("✅ បានផ្ញើវិក្កយបត្ររង់ចាំ Admin អនុម័ត");
+        closePayModal();
+      } finally {
+        btn.disabled = false;
+      }
     }
 
     // Hero Slider
@@ -1716,6 +1896,7 @@
     }
 
     function isEpUnlocked(drama, epNum) {
+      if (state.vipActive && Number(state.vipExpiresAt || 0) > Date.now()) return true;
       if (state.unlocked[`${drama.id}_${epNum}`]) return true;
       const epObj = getEpisodeObj(drama, epNum);
       if (epObj && epObj.isVip === true) return false;
@@ -2040,10 +2221,13 @@
       document.getElementById("profileContainer").innerHTML = "";
       const panel = document.getElementById("walletPanel");
       panel.style.display = "block";
+      const vipLabel = state.vipActive && state.vipExpiresAt > Date.now()
+        ? ` • VIP Active (${new Date(state.vipExpiresAt).toLocaleDateString()})`
+        : "";
       document.getElementById("infoTitle").textContent = state.lang === "en" ? "👛 My Wallet" : "👛 កាបូបលុយរបស់ខ្ញុំ";
       document.getElementById("infoBody").textContent = state.lang === "en"
-        ? `Current balance: ${formatMoneyFromCents(state.balanceCents)} • Check in daily for up to $0.50 on Day 7.`
-        : `សមតុល្យបច្ចុប្បន្ន៖ ${formatMoneyFromCents(state.balanceCents)} • ចុះវត្តមានរៀងរាល់ថ្ងៃដើម្បីទទួលរង្វាន់ដល់ $0.50 នៅថ្ងៃទី 7 ។`;
+        ? `Current balance: ${formatMoneyFromCents(state.balanceCents)}${vipLabel} • Check in daily for up to $0.50 on Day 7.`
+        : `សមតុល្យបច្ចុប្បន្ន៖ ${formatMoneyFromCents(state.balanceCents)}${vipLabel} • ចុះវត្តមានរៀងរាល់ថ្ងៃដើម្បីទទួលរង្វាន់ដល់ $0.50 នៅថ្ងៃទី 7 ។`;
       document.getElementById("infoExtra").innerHTML = renderLedgerHTML();
     }
 
@@ -2059,6 +2243,7 @@
       const { purchasedDramas, purchasedEpisodes } = getPurchasedStats();
       const dayNum = Math.max(1, Math.min(7, (Number(state.streak) || 0) + (isClaimedToday() ? 0 : 1)));
       const nextReward = formatMoneyFromCents(rewardCents[(dayNum - 1) % 7]);
+      const vipActive = Boolean(state.vipActive && Number(state.vipExpiresAt || 0) > Date.now());
 
       document.getElementById("walletPanel").style.display = "none";
       document.getElementById("profileContainer").innerHTML = `
@@ -2078,12 +2263,14 @@
 
         <div class="vip-banner">
           <div>
-            <span class="vip-badge-mini">${isEn ? "Standard Account" : "គណនីធម្មតា"}</span>
+            <span class="vip-badge-mini">${vipActive ? "VIP ACTIVE" : (isEn ? "Standard Account" : "គណនីធម្មតា")}</span>
             <div style="font-size: 14px; font-weight: 700;">
-              ${isEn ? "Upgrade to VIP to watch all dramas" : "ក្លាយជា VIP ដើម្បីមើលគ្រប់រឿង"}
+              ${vipActive
+                ? (isEn ? `VIP until ${new Date(state.vipExpiresAt).toLocaleDateString()}` : `VIP ដល់ ${new Date(state.vipExpiresAt).toLocaleDateString()}`)
+                : (isEn ? "Upgrade to VIP to watch all dramas" : "ក្លាយជា VIP ដើម្បីមើលគ្រប់រឿង")}
             </div>
           </div>
-          <button class="btn-vip-buy" onclick="openVipModal()">${isEn ? "Buy VIP" : "ទិញ VIP"}</button>
+          <button class="btn-vip-buy" onclick="openPayModal()">${isEn ? "Buy VIP" : "ទិញ VIP"}</button>
         </div>
 
         <div class="stats-row">
@@ -2161,8 +2348,8 @@
       document.getElementById("tab-info").style.display = (tab === "wallet" || tab === "profile") ? "block" : "none";
 
       if (tab === "library") renderLibrary();
-      if (tab === "wallet") renderWalletView();
-      if (tab === "profile") renderProfileView();
+      if (tab === "wallet") { syncWalletSummary(); renderWalletView(); }
+      if (tab === "profile") { syncWalletSummary(); renderProfileView(); }
     }
 
     // Load real dramas from backend
@@ -2189,6 +2376,7 @@
 
     saveState();
     syncCheckinFromServer();
+    syncWalletSummary();
     loadDramas();
   </script>
 </body>
