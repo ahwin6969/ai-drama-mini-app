@@ -270,7 +270,9 @@ function isUserVipActive(wallet) {
 function parsePlanEffect(plan) {
   if (plan === "vip_7d") return { type: "vip", days: 7, creditCents: 0, amountUsd: 1 };
   if (plan === "vip_30d") return { type: "vip", days: 30, creditCents: 0, amountUsd: 3 };
+  if (plan === "topup_10") return { type: "wallet", days: 0, creditCents: 1000, amountUsd: 10 };
   if (plan === "topup_5") return { type: "wallet", days: 0, creditCents: 500, amountUsd: 5 };
+  if (plan === "topup_3") return { type: "wallet", days: 0, creditCents: 300, amountUsd: 3 };
   return { type: "wallet", days: 0, creditCents: 100, amountUsd: 1 };
 }
 
