@@ -6,10 +6,19 @@ const fs = require("fs");
 const app = express();
 const PORT = process.env.PORT || 3000;
 
-const BOT_TOKEN = process.env.BOT_TOKEN || "9265952114:AAFXT6Akcg1mb1lHuVVkxTLdFAvJe16AVaY";
-const ADMIN_CHAT_ID = process.env.ADMIN_CHAT_ID || "7649619488";
-const MINI_APP_URL = process.env.MINI_APP_URL || "https://ai-drama-mini-app.onrender.com";
-const SECRET_KEY = process.env.ADMIN_KEY || "6236";
+const BOT_TOKEN = (process.env.BOT_TOKEN || "").trim();
+const ADMIN_CHAT_ID = (process.env.ADMIN_CHAT_ID || "7649619488").trim();
+const SECRET_KEY = (process.env.ADMIN_KEY || "6236").trim();
+
+function normalizeMiniAppUrl(raw) {
+  let val = String(raw || "https://ai-drama-mini-app.onrender.com").trim();
+  const mdMatch = val.match(/\((https?:\/\/[^)\s]+)\)/i);
+  if (mdMatch) val = mdMatch[1];
+  val = val.replace(/^["'<\[]+|["'>\]]+$/g, "").trim();
+  return val;
+}
+
+const MINI_APP_URL = normalizeMiniAppUrl(process.env.MINI_APP_URL);
 
 // ប្រើ /var/data បើមានកំណត់ក្នុង DATA_DIR ដើម្បីរក្សាទិន្នន័យកុំឱ្យបាត់ពេល Deploy ថ្មី
 const BASE_DATA_DIR = process.env.DATA_DIR || __dirname;
@@ -32,7 +41,6 @@ if (!fs.existsSync(LOGO_FILE) && fs.existsSync(DEFAULT_LOGO_FILE)) {
 const ALLOWED_VIDEO_EXT = [".mp4", ".mov", ".webm", ".mkv"];
 const ALLOWED_IMG_EXT = [".png", ".jpg", ".jpeg", ".webp"];
 
-// Multer storage សម្រាប់វីដេអូ និង Poster
 const mediaStorage = multer.diskStorage({
   destination: (_, file, cb) => {
     cb(null, file.fieldname === "poster" ? POSTERS_DIR : UPLOADS_DIR);
@@ -47,7 +55,7 @@ const mediaStorage = multer.diskStorage({
 
 const uploadMedia = multer({
   storage: mediaStorage,
-  limits: { fileSize: 1500 * 1024 * 1024 }, // អតិបរមា 1500MB
+  limits: { fileSize: 1500 * 1024 * 1024 },
   fileFilter: (_, file, cb) => {
     const ext = path.extname(file.originalname).toLowerCase();
     if (file.fieldname === "poster") {
@@ -61,7 +69,6 @@ const uploadMedia = multer({
   },
 });
 
-// Multer storage សម្រាប់ Logo / Profile
 const logoStorage = multer.diskStorage({
   destination: (_, __, cb) => cb(null, BASE_DATA_DIR),
   filename: (_, __, cb) => cb(null, "logo.png"),
@@ -69,7 +76,7 @@ const logoStorage = multer.diskStorage({
 
 const uploadLogo = multer({
   storage: logoStorage,
-  limits: { fileSize: 10 * 1024 * 1024 }, // អតិបរមា 10MB
+  limits: { fileSize: 10 * 1024 * 1024 },
   fileFilter: (_, file, cb) => {
     const ext = path.extname(file.originalname).toLowerCase();
     return ALLOWED_IMG_EXT.includes(ext)
@@ -81,14 +88,9 @@ const uploadLogo = multer({
 app.use(express.json({ limit: "20mb" }));
 app.use(express.urlencoded({ extended: true, limit: "20mb" }));
 
-// បម្រើ logo.png ពី DATA_DIR ជាមុន បើគ្មានទើបយកពី __dirname
 app.get("/logo.png", (_, res) => {
-  if (fs.existsSync(LOGO_FILE)) {
-    return res.sendFile(LOGO_FILE);
-  }
-  if (fs.existsSync(DEFAULT_LOGO_FILE)) {
-    return res.sendFile(DEFAULT_LOGO_FILE);
-  }
+  if (fs.existsSync(LOGO_FILE)) return res.sendFile(LOGO_FILE);
+  if (fs.existsSync(DEFAULT_LOGO_FILE)) return res.sendFile(DEFAULT_LOGO_FILE);
   return res.status(404).end();
 });
 
@@ -97,7 +99,8 @@ app.use("/uploads", express.static(UPLOADS_DIR));
 
 function readDramas() {
   try {
-    return JSON.parse(fs.readFileSync(DATA_FILE, "utf8"));
+    const parsed = JSON.parse(fs.readFileSync(DATA_FILE, "utf8"));
+    return Array.isArray(parsed) ? parsed : [];
   } catch {
     return [];
   }
@@ -107,15 +110,18 @@ function writeDramas(list) {
   fs.writeFileSync(DATA_FILE, JSON.stringify(list, null, 2));
 }
 
+function isPathInside(parent, target) {
+  const rel = path.relative(path.resolve(parent), path.resolve(target));
+  return rel && !rel.startsWith("..") && !path.isAbsolute(rel);
+}
+
 function removeFileIfExists(relativeUrl) {
-  if (!relativeUrl) return;
+  if (!relativeUrl || typeof relativeUrl !== "string") return;
   const cleanRel = relativeUrl.replace(/^\/+/, "");
-  const candidatePaths = [
-    path.join(BASE_DATA_DIR, cleanRel),
-    path.join(__dirname, cleanRel),
-  ];
-  for (const fullPath of candidatePaths) {
-    if (fs.existsSync(fullPath)) {
+  const roots = [BASE_DATA_DIR, __dirname];
+  for (const root of roots) {
+    const fullPath = path.resolve(root, cleanRel);
+    if (isPathInside(root, fullPath) && fs.existsSync(fullPath)) {
       try {
         fs.unlinkSync(fullPath);
       } catch (_) {}
@@ -125,7 +131,7 @@ function removeFileIfExists(relativeUrl) {
 
 function checkKey(req, res) {
   const key = req.body?.adminKey || req.headers["x-admin-key"];
-  if (!key || key !== SECRET_KEY) {
+  if (!key || String(key).trim() !== SECRET_KEY) {
     res.status(403).json({ ok: false, message: "កូដសម្ងាត់ Admin មិនត្រឹមត្រូវទេ!" });
     return false;
   }
@@ -147,15 +153,31 @@ async function sendTelegramMessage(chatId, text, replyMarkup = null) {
   }
 }
 
-// Health Check (សម្រាប់ Hosting / Render)
-app.get("/health", (_, res) => res.json({ ok: true, status: "running", dataDir: BASE_DATA_DIR }));
+async function syncMenuButton() {
+  if (!BOT_TOKEN.includes(":") || !MINI_APP_URL.startsWith("https://")) return;
+  try {
+    await fetch(`https://api.telegram.org/bot${BOT_TOKEN}/setChatMenuButton`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        menu_button: {
+          type: "web_app",
+          text: "AI_Drama",
+          web_app: { url: MINI_APP_URL },
+        },
+      }),
+    });
+  } catch (_) {}
+}
 
-// 1. ទាញបញ្ជីរឿងទាំងអស់
+app.get("/health", (_, res) =>
+  res.json({ ok: true, status: "running", dataDir: BASE_DATA_DIR, botConfigured: BOT_TOKEN.includes(":") })
+);
+
 app.get("/api/dramas", (_, res) => {
   res.json({ ok: true, dramas: readDramas() });
 });
 
-// 2. Admin Post រឿងថ្មី (គាំទ្រ Poster + ភាគទី 1)
 app.post(
   "/api/admin/upload",
   uploadMedia.fields([
@@ -176,9 +198,7 @@ app.post(
     if (!title || !cat || !videoFile) {
       if (videoFile) removeFileIfExists(`/uploads/${videoFile.filename}`);
       if (posterFile) removeFileIfExists(`/uploads/posters/${posterFile.filename}`);
-      return res
-        .status(400)
-        .json({ ok: false, message: "សូមបំពេញចំណងជើង ប្រភេទ និងជ្រើសរើសវីដេអូ!" });
+      return res.status(400).json({ ok: false, message: "សូមបំពេញចំណងជើង ប្រភេទ និងជ្រើសរើសវីដេអូ!" });
     }
 
     const list = readDramas();
@@ -192,8 +212,8 @@ app.post(
     const firstVideoUrl = `/uploads/${videoFile.filename}`;
     const newDrama = {
       id: `d_${Date.now()}`,
-      title: title.trim(),
-      cat: cat.trim(),
+      title: String(title).trim(),
+      cat: String(cat).trim(),
       rating: String(rating || "9.2"),
       totalEps: Math.max(1, Number(totalEps) || 1),
       grad: grads[list.length % grads.length],
@@ -215,7 +235,6 @@ app.post(
   }
 );
 
-// 3. Admin បន្ថែមភាគថ្មី (Multi-Episode)
 app.post("/api/admin/dramas/:id/episodes", uploadMedia.single("video"), (req, res) => {
   const file = req.file;
   if (!checkKey(req, res)) {
@@ -241,7 +260,7 @@ app.post("/api/admin/dramas/:id/episodes", uploadMedia.single("video"), (req, re
   const isVip = req.body.isVip === "true" || req.body.isVip === true;
   const videoUrl = `/uploads/${file.filename}`;
 
-  const existingIdx = drama.episodes.findIndex((e) => e.ep === epNum);
+  const existingIdx = drama.episodes.findIndex((e) => Number(e.ep) === epNum);
   if (existingIdx !== -1) {
     removeFileIfExists(drama.episodes[existingIdx].videoUrl);
     drama.episodes[existingIdx] = { ep: epNum, videoUrl, isVip };
@@ -249,14 +268,13 @@ app.post("/api/admin/dramas/:id/episodes", uploadMedia.single("video"), (req, re
     drama.episodes.push({ ep: epNum, videoUrl, isVip });
   }
 
-  drama.episodes.sort((a, b) => a.ep - b.ep);
-  drama.totalEps = Math.max(drama.totalEps || 1, drama.episodes.length, epNum);
+  drama.episodes.sort((a, b) => Number(a.ep) - Number(b.ep));
+  drama.totalEps = Math.max(Number(drama.totalEps) || 1, drama.episodes.length, epNum);
   writeDramas(list);
 
   res.json({ ok: true, drama });
 });
 
-// 4. Admin កែតម្រូវចំណងជើង / Move Category / Rating / ភាគ
 app.put("/api/admin/dramas/:id", (req, res) => {
   if (!checkKey(req, res)) return;
   const { title, cat, rating, totalEps } = req.body;
@@ -274,7 +292,6 @@ app.put("/api/admin/dramas/:id", (req, res) => {
   res.json({ ok: true, drama: list[idx] });
 });
 
-// 5. Admin លុបរឿងចេញ (លុបទាំង Poster និងវីដេអូគ្រប់ភាគ)
 app.delete("/api/admin/dramas/:id", (req, res) => {
   if (!checkKey(req, res)) return;
   const list = readDramas();
@@ -292,14 +309,12 @@ app.delete("/api/admin/dramas/:id", (req, res) => {
   res.json({ ok: true, removed });
 });
 
-// 6. Admin ប្ដូរ Logo / Profile
 app.post("/api/admin/logo", uploadLogo.single("logo"), (req, res) => {
   if (!checkKey(req, res)) return;
   if (!req.file) return res.status(400).json({ ok: false, message: "សូមជ្រើសរើសរូបភាព!" });
   res.json({ ok: true, logoUrl: `/logo.png?t=${Date.now()}` });
 });
 
-// Global Error Handler (ការពារ Server ពីការ crash និងបង្ហាញមូលហេតុ File ធំ)
 app.use((err, req, res, next) => {
   if (err) {
     if (err.code === "LIMIT_FILE_SIZE") {
@@ -313,8 +328,8 @@ app.use((err, req, res, next) => {
   next();
 });
 
-// Telegram Polling សម្រាប់ /start
 let lastUpdateId = 0;
+
 async function clearWebhookOnce() {
   if (!BOT_TOKEN.includes(":")) return;
   try {
@@ -336,8 +351,7 @@ async function pollTelegramUpdates() {
         const text = (msg?.text || "").trim();
         if (msg && (text === "/start" || text.startsWith("/start@"))) {
           const firstName = msg.from?.first_name || "មិត្ត";
-          const hasHttps =
-            MINI_APP_URL.startsWith("https://") && !MINI_APP_URL.includes("YOUR-TUNNEL-URL");
+          const hasHttps = MINI_APP_URL.startsWith("https://");
           await sendTelegramMessage(
             msg.chat.id,
             hasHttps
@@ -366,5 +380,6 @@ app.listen(PORT, async () => {
   console.log(`Admin Panel: http://localhost:${PORT}/admin.html`);
   console.log(`Data Dir: ${BASE_DATA_DIR}`);
   await clearWebhookOnce();
+  await syncMenuButton();
   pollTelegramUpdates();
 });
