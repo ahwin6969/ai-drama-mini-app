@@ -10,7 +10,6 @@ const PORT = process.env.PORT || 3000;
 const BOT_TOKEN = (process.env.BOT_TOKEN || "").trim();
 const ADMIN_CHAT_ID = (process.env.ADMIN_CHAT_ID || "7649619488").trim();
 const SECRET_KEY = (process.env.ADMIN_KEY || "6236").trim();
-const ALLOW_GUEST_WALLET = process.env.ALLOW_GUEST_WALLET !== "false";
 
 function normalizeMiniAppUrl(raw) {
   let val = String(raw || "https://ai-drama-mini-app.onrender.com").trim();
@@ -28,11 +27,8 @@ const UPLOADS_DIR = path.join(BASE_DATA_DIR, "uploads");
 const POSTERS_DIR = path.join(UPLOADS_DIR, "posters");
 const DATA_FILE = path.join(BASE_DATA_DIR, "dramas.json");
 const WALLETS_FILE = path.join(BASE_DATA_DIR, "wallets.json");
-const TOPUPS_FILE = path.join(BASE_DATA_DIR, "topups.json");
 const LOGO_FILE = path.join(BASE_DATA_DIR, "logo.png");
 const DEFAULT_LOGO_FILE = path.join(__dirname, "logo.png");
-const QR_FILE = path.join(BASE_DATA_DIR, "qr-sokmean.png");
-const DEFAULT_QR_FILE = path.join(__dirname, "qr-sokmean.png");
 
 [BASE_DATA_DIR, UPLOADS_DIR, POSTERS_DIR].forEach((dir) => {
   if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
@@ -43,52 +39,14 @@ if (!fs.existsSync(DATA_FILE)) {
 if (!fs.existsSync(WALLETS_FILE)) {
   fs.writeFileSync(WALLETS_FILE, JSON.stringify({}, null, 2));
 }
-if (!fs.existsSync(TOPUPS_FILE)) {
-  fs.writeFileSync(TOPUPS_FILE, JSON.stringify([], null, 2));
-}
 if (!fs.existsSync(LOGO_FILE) && fs.existsSync(DEFAULT_LOGO_FILE)) {
   try {
     fs.copyFileSync(DEFAULT_LOGO_FILE, LOGO_FILE);
   } catch (_) {}
 }
-if (!fs.existsSync(QR_FILE) && fs.existsSync(DEFAULT_QR_FILE)) {
-  try {
-    fs.copyFileSync(DEFAULT_QR_FILE, QR_FILE);
-  } catch (_) {}
-}
 
 const ALLOWED_VIDEO_EXT = [".mp4", ".mov", ".webm", ".mkv"];
 const ALLOWED_IMG_EXT = [".png", ".jpg", ".jpeg", ".webp"];
-const REWARD_CENTS = [2, 2, 3, 3, 5, 5, 50];
-const EPISODE_UNLOCK_CENTS = 5;
-const TOPUP_AMOUNT_CENTS = 500; // $5.00 USD
-
-// Simple in-memory rate limiter (no external dependency needed)
-const rateBuckets = new Map();
-function createRateLimiter({ windowMs = 60000, max = 30 }) {
-  return (req, res, next) => {
-    const ip = req.headers["x-forwarded-for"]?.split(",")[0]?.trim() || req.ip || "unknown";
-    const key = `${req.path}:${ip}`;
-    const now = Date.now();
-    const bucket = rateBuckets.get(key) || { count: 0, resetAt: now + windowMs };
-    if (now > bucket.resetAt) {
-      bucket.count = 0;
-      bucket.resetAt = now + windowMs;
-    }
-    bucket.count += 1;
-    rateBuckets.set(key, bucket);
-    if (bucket.count > max) {
-      return res.status(429).json({
-        ok: false,
-        message: "អ្នកបានផ្ញើសំណើញឹកញាប់ពេក សូមរង់ចាំបន្តិច!",
-      });
-    }
-    next();
-  };
-}
-
-const strictLimiter = createRateLimiter({ windowMs: 60000, max = 20 });
-const adminLimiter = createRateLimiter({ windowMs: 60000, max = 40 });
 
 // Multer storage សម្រាប់វីដេអូ និង Poster
 const mediaStorage = multer.diskStorage({
@@ -119,7 +77,7 @@ const uploadMedia = multer({
   },
 });
 
-// Multer storage សម្រាប់ Logo / Profile
+// Multer storage សម្រាប់ Logo / Profile (រក្សាជា temp file សិន ទើប rename បន្ទាប់ពីឆែក key)
 const logoStorage = multer.diskStorage({
   destination: (_, __, cb) => cb(null, BASE_DATA_DIR),
   filename: (_, __, cb) =>
@@ -140,42 +98,15 @@ const uploadLogo = multer({
 app.use(express.json({ limit: "20mb" }));
 app.use(express.urlencoded({ extended: true, limit: "20mb" }));
 
-// បម្រើ logo.png និង qr-sokmean.png ពី DATA_DIR ជាមុន
+// បម្រើ logo.png ពី DATA_DIR ជាមុន បើគ្មានទើបយកពី __dirname
 app.get("/logo.png", (_, res) => {
-  res.setHeader("Cache-Control", "public, max-age=300");
   if (fs.existsSync(LOGO_FILE)) return res.sendFile(LOGO_FILE);
   if (fs.existsSync(DEFAULT_LOGO_FILE)) return res.sendFile(DEFAULT_LOGO_FILE);
   return res.status(404).end();
 });
 
-app.get("/qr-sokmean.png", (_, res) => {
-  res.setHeader("Cache-Control", "public, max-age=300");
-  if (fs.existsSync(QR_FILE)) return res.sendFile(QR_FILE);
-  if (fs.existsSync(DEFAULT_QR_FILE)) return res.sendFile(DEFAULT_QR_FILE);
-  return res.status(404).end();
-});
-
 app.use(express.static(__dirname, { index: false }));
-app.use(
-  "/uploads",
-  express.static(UPLOADS_DIR, {
-    maxAge: "7d",
-    immutable: false,
-  })
-);
-
-function safeWriteJson(filePath, data) {
-  const tmpFile = `${filePath}.tmp`;
-  try {
-    fs.writeFileSync(tmpFile, JSON.stringify(data, null, 2));
-    fs.renameSync(tmpFile, filePath);
-  } catch (err) {
-    try {
-      if (fs.existsSync(tmpFile)) fs.unlinkSync(tmpFile);
-    } catch (_) {}
-    throw err;
-  }
-}
+app.use("/uploads", express.static(UPLOADS_DIR));
 
 function readDramas() {
   try {
@@ -187,8 +118,14 @@ function readDramas() {
 }
 
 function writeDramas(list) {
-  safeWriteJson(DATA_FILE, list);
+  const tmpFile = `${DATA_FILE}.tmp`;
+  fs.writeFileSync(tmpFile, JSON.stringify(list, null, 2));
+  fs.renameSync(tmpFile, DATA_FILE);
 }
+
+// --- Check-in & Wallet Persistence ---
+const REWARD_CENTS = [2, 2, 3, 3, 5, 5, 50];
+const EPISODE_UNLOCK_CENTS = 5;
 
 function readWallets() {
   try {
@@ -200,38 +137,19 @@ function readWallets() {
 }
 
 function writeWallets(map) {
-  safeWriteJson(WALLETS_FILE, map);
+  const tmpFile = `${WALLETS_FILE}.tmp`;
+  fs.writeFileSync(tmpFile, JSON.stringify(map, null, 2));
+  fs.renameSync(tmpFile, WALLETS_FILE);
 }
 
-function readTopups() {
-  try {
-    const parsed = JSON.parse(fs.readFileSync(TOPUPS_FILE, "utf8"));
-    return Array.isArray(parsed) ? parsed : [];
-  } catch {
-    return [];
-  }
-}
-
-function writeTopups(list) {
-  safeWriteJson(TOPUPS_FILE, list);
-}
-
-// ប្រើ timezone Asia/Phnom_Penh ជាប់លាប់
 function getDayKey(offsetDays = 0) {
-  const date = new Date(Date.now() + offsetDays * 86400000);
+  const d = new Date(Date.now() + offsetDays * 86400000);
   return new Intl.DateTimeFormat("en-CA", {
     timeZone: "Asia/Phnom_Penh",
     year: "numeric",
     month: "2-digit",
     day: "2-digit",
-  }).format(date);
-}
-
-function timingSafeEqualStr(a, b) {
-  const ba = Buffer.from(String(a || ""));
-  const bb = Buffer.from(String(b || ""));
-  if (ba.length !== bb.length || ba.length === 0) return false;
-  return crypto.timingSafeEqual(ba, bb);
+  }).format(d);
 }
 
 function verifyTelegramInitData(initData) {
@@ -240,10 +158,6 @@ function verifyTelegramInitData(initData) {
     const params = new URLSearchParams(initData);
     const hash = params.get("hash");
     if (!hash) return null;
-    const authDate = Number(params.get("auth_date") || 0);
-    if (authDate > 0 && Math.floor(Date.now() / 1000) - authDate > 86400) {
-      return null;
-    }
     params.delete("hash");
     const checkString = [...params.entries()]
       .sort(([a], [b]) => a.localeCompare(b))
@@ -251,7 +165,9 @@ function verifyTelegramInitData(initData) {
       .join("\n");
     const secret = crypto.createHmac("sha256", "WebAppData").update(BOT_TOKEN).digest();
     const computed = crypto.createHmac("sha256", secret).update(checkString).digest("hex");
-    if (!timingSafeEqualStr(computed, hash)) return null;
+    const a = Buffer.from(computed, "hex");
+    const b = Buffer.from(hash, "hex");
+    if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) return null;
     const userRaw = params.get("user");
     if (!userRaw) return null;
     const parsedUser = JSON.parse(userRaw);
@@ -264,11 +180,8 @@ function verifyTelegramInitData(initData) {
 function resolveWalletUserId(body = {}) {
   const verified = verifyTelegramInitData(body.initData);
   if (verified) return `tg_${verified}`;
-  if (ALLOW_GUEST_WALLET || !BOT_TOKEN.includes(":")) {
-    if (body.userId) return `tg_${String(body.userId).replace(/[^a-zA-Z0-9_-]/g, "")}`;
-    return "guest";
-  }
-  return null;
+  if (body.userId) return `tg_${String(body.userId).replace(/[^a-zA-Z0-9_-]/g, "")}`;
+  return "guest";
 }
 
 function getOrCreateWallet(wallets, userId) {
@@ -278,7 +191,6 @@ function getOrCreateWallet(wallets, userId) {
       streak: 0,
       lastClaimDay: "",
       unlocked: {},
-      transactions: [],
     };
   }
   const w = wallets[userId];
@@ -286,21 +198,7 @@ function getOrCreateWallet(wallets, userId) {
   w.streak = Math.max(0, Math.min(7, Number(w.streak) || 0));
   w.lastClaimDay = String(w.lastClaimDay || "");
   w.unlocked = w.unlocked && typeof w.unlocked === "object" ? w.unlocked : {};
-  w.transactions = Array.isArray(w.transactions) ? w.transactions : [];
   return w;
-}
-
-function appendTx(wallet, tx) {
-  wallet.transactions = Array.isArray(wallet.transactions) ? wallet.transactions : [];
-  wallet.transactions.unshift({
-    id: tx.id || `tx_${Date.now()}_${Math.round(Math.random() * 1e4)}`,
-    type: tx.type, // "gift" | "unlock" | "topup_pending" | "topup"
-    title: tx.title,
-    deltaCents: Number(tx.deltaCents) || 0,
-    status: tx.status || "completed",
-    at: new Date().toISOString(),
-  });
-  wallet.transactions = wallet.transactions.slice(0, 50);
 }
 
 function normalizeStreakForDay(wallet) {
@@ -338,7 +236,7 @@ function getProvidedKey(req) {
 
 function checkKey(req, res) {
   const key = getProvidedKey(req);
-  if (!key || !timingSafeEqualStr(String(key).trim(), SECRET_KEY)) {
+  if (!key || String(key).trim() !== SECRET_KEY) {
     res.status(403).json({ ok: false, message: "កូដសម្ងាត់ Admin មិនត្រឹមត្រូវទេ!" });
     return false;
   }
@@ -393,35 +291,19 @@ async function syncMenuButton() {
   } catch (_) {}
 }
 
-// Health Check
+// Health Check (សម្រាប់ Hosting / Render)
 app.get("/health", (_, res) =>
   res.json({
     ok: true,
     status: "running",
     dataDir: BASE_DATA_DIR,
     botConfigured: BOT_TOKEN.includes(":"),
-    qrConfigured: fs.existsSync(QR_FILE) || fs.existsSync(DEFAULT_QR_FILE),
   })
 );
 
-// Wallet History
-app.post("/api/wallet/history", (req, res) => {
-  const userId = resolveWalletUserId(req.body);
-  if (!userId) return res.status(401).json({ ok: false, message: "សូមបើកតាម Telegram Mini App" });
-  const wallets = readWallets();
-  const wallet = getOrCreateWallet(wallets, userId);
-  res.json({
-    ok: true,
-    balanceCents: wallet.balanceCents,
-    balance: Number((wallet.balanceCents / 100).toFixed(2)),
-    transactions: wallet.transactions,
-  });
-});
-
-// Check-in Status
+// Check-in Status (រក្សា balance ពិតប្រាកដក្នុង wallets.json)
 app.post("/api/checkin/status", (req, res) => {
   const userId = resolveWalletUserId(req.body);
-  if (!userId) return res.status(401).json({ ok: false, message: "សូមបើកតាម Telegram Mini App" });
   const wallets = readWallets();
   const wallet = getOrCreateWallet(wallets, userId);
   const prevStreak = wallet.streak;
@@ -435,14 +317,12 @@ app.post("/api/checkin/status", (req, res) => {
     balanceCents: wallet.balanceCents,
     streak: wallet.streak,
     claimedToday,
-    transactions: wallet.transactions,
   });
 });
 
-// Check-in Claim
-app.post("/api/checkin/claim", strictLimiter, (req, res) => {
+// Check-in Claim (បូក rewardCents ចូល balanceCents ពិតប្រាកដ)
+app.post("/api/checkin/claim", (req, res) => {
   const userId = resolveWalletUserId(req.body);
-  if (!userId) return res.status(401).json({ ok: false, message: "សូមបើកតាម Telegram Mini App" });
   const wallets = readWallets();
   const wallet = getOrCreateWallet(wallets, userId);
   const { claimedToday, today } = normalizeStreakForDay(wallet);
@@ -455,7 +335,6 @@ app.post("/api/checkin/claim", strictLimiter, (req, res) => {
       balanceCents: wallet.balanceCents,
       streak: wallet.streak,
       claimedToday: true,
-      transactions: wallet.transactions,
     });
   }
 
@@ -464,14 +343,6 @@ app.post("/api/checkin/claim", strictLimiter, (req, res) => {
   wallet.balanceCents += rewardCents;
   wallet.streak = (dayIdx + 1) % REWARD_CENTS.length;
   wallet.lastClaimDay = today;
-
-  appendTx(wallet, {
-    type: "gift",
-    title: `រង្វាន់កាដូចុះវត្តមាន (ថ្ងៃទី ${dayIdx + 1})`,
-    deltaCents: rewardCents,
-    status: "completed",
-  });
-
   writeWallets(wallets);
 
   res.json({
@@ -481,31 +352,18 @@ app.post("/api/checkin/claim", strictLimiter, (req, res) => {
     balanceCents: wallet.balanceCents,
     streak: wallet.streak,
     claimedToday: true,
-    transactions: wallet.transactions,
   });
 });
 
-// Unlock Episode using Wallet Balance (with drama validation)
-app.post("/api/episodes/unlock", strictLimiter, (req, res) => {
+// Unlock Episode using Wallet Balance
+app.post("/api/episodes/unlock", (req, res) => {
   const dramaId = String(req.body?.dramaId || "").trim();
   const epNum = Math.max(1, Number(req.body?.ep) || 1);
   if (!dramaId) {
     return res.status(400).json({ ok: false, message: "ខ្វះ dramaId" });
   }
 
-  const dramas = readDramas();
-  const drama = dramas.find((d) => d.id === dramaId);
-  if (!drama) {
-    return res.status(404).json({ ok: false, message: "រកមិនឃើញរឿងនេះទេ" });
-  }
-  const totalEps = Math.max(1, Number(drama.totalEps) || 1);
-  if (epNum > totalEps) {
-    return res.status(400).json({ ok: false, message: "មិនមានភាគនេះទេ" });
-  }
-  const dramaTitle = drama.title || dramaId;
-
   const userId = resolveWalletUserId(req.body);
-  if (!userId) return res.status(401).json({ ok: false, message: "សូមបើកតាម Telegram Mini App" });
   const wallets = readWallets();
   const wallet = getOrCreateWallet(wallets, userId);
   const key = `${dramaId}_${epNum}`;
@@ -516,124 +374,38 @@ app.post("/api/episodes/unlock", strictLimiter, (req, res) => {
       alreadyUnlocked: true,
       balance: Number((wallet.balanceCents / 100).toFixed(2)),
       balanceCents: wallet.balanceCents,
-      transactions: wallet.transactions,
     });
   }
 
   if (wallet.balanceCents < EPISODE_UNLOCK_CENTS) {
     return res.status(400).json({
       ok: false,
-      message: "សមតុល្យមិនគ្រប់គ្រាន់ទេ! ចុះវត្តមាន ឬបញ្ចូលលុយដើម្បីទទួលបន្ថែម",
+      message: "សមតុល្យមិនគ្រប់គ្រាន់ទេ! ចុះវត្តមានដើម្បីទទួលបន្ថែម",
       balance: Number((wallet.balanceCents / 100).toFixed(2)),
       balanceCents: wallet.balanceCents,
-      transactions: wallet.transactions,
     });
   }
 
   wallet.balanceCents -= EPISODE_UNLOCK_CENTS;
   wallet.unlocked[key] = true;
-
-  appendTx(wallet, {
-    type: "unlock",
-    title: `ទិញរឿង ${dramaTitle} EP ${epNum}`,
-    deltaCents: -EPISODE_UNLOCK_CENTS,
-    status: "completed",
-  });
-
   writeWallets(wallets);
 
   res.json({
     ok: true,
     balance: Number((wallet.balanceCents / 100).toFixed(2)),
     balanceCents: wallet.balanceCents,
-    transactions: wallet.transactions,
   });
-});
-
-// User ចុច «ខ្ញុំបានបង់រួចហើយ» សម្រាប់ Top-Up $5.00 KHQR
-app.post("/api/topup/submit", strictLimiter, async (req, res) => {
-  const userId = resolveWalletUserId(req.body);
-  if (!userId) return res.status(401).json({ ok: false, message: "សូមបើកតាម Telegram Mini App" });
-  const amountCents = TOPUP_AMOUNT_CENTS;
-  const wallets = readWallets();
-  const wallet = getOrCreateWallet(wallets, userId);
-
-  const txId = `topup_${Date.now()}_${Math.round(Math.random() * 1e5)}`;
-  appendTx(wallet, {
-    id: txId,
-    type: "topup_pending",
-    title: "បញ្ចូលលុយ $5.00 (រង់ចាំផ្ទៀងផ្ទាត់ KHQR)",
-    deltaCents: amountCents,
-    status: "pending",
-  });
-  writeWallets(wallets);
-
-  const topups = readTopups();
-  topups.unshift({
-    id: txId,
-    userId,
-    amountCents,
-    status: "pending",
-    createdAt: new Date().toISOString(),
-  });
-  writeTopups(topups.slice(0, 500));
-
-  await sendTelegramMessage(
-    ADMIN_CHAT_ID,
-    `💳 សំណើបញ្ចូលលុយថ្មី (AI_Drama)\n👤 User: ${userId}\n💵 ចំនួន: $5.00 USD\n🆔 TX: ${txId}\n✅ Approve: POST /api/admin/topups/${txId}/approve`
-  );
-
-  res.json({
-    ok: true,
-    txId,
-    status: "pending",
-    transactions: wallet.transactions,
-    message: "បានបញ្ជូនសំណើបញ្ចូលលុយ $5.00 រង់ចាំ Admin ផ្ទៀងផ្ទាត់។",
-  });
-});
-
-// Admin អនុម័តការបញ្ចូលលុយ -> បូក $5.00 ចូល balance ពិត
-app.post("/api/admin/topups/:txId/approve", adminLimiter, (req, res) => {
-  if (!checkKey(req, res)) return;
-  const { txId } = req.params;
-  const topups = readTopups();
-  const reqItem = topups.find((t) => t.id === txId);
-  if (!reqItem) return res.status(404).json({ ok: false, message: "រកមិនឃើញ TX នេះទេ" });
-  if (reqItem.status === "approved") {
-    return res.json({ ok: true, alreadyApproved: true });
-  }
-
-  const wallets = readWallets();
-  const wallet = getOrCreateWallet(wallets, reqItem.userId);
-  wallet.balanceCents += reqItem.amountCents;
-  wallet.transactions = wallet.transactions.map((t) =>
-    t.id === txId
-      ? { ...t, type: "topup", title: "បញ្ចូលលុយ KHQR ($5.00)", status: "completed" }
-      : t
-  );
-  reqItem.status = "approved";
-  reqItem.approvedAt = new Date().toISOString();
-
-  writeWallets(wallets);
-  writeTopups(topups);
-  res.json({ ok: true, userId: reqItem.userId, balanceCents: wallet.balanceCents });
-});
-
-// Admin បញ្ជី Top-up Pending
-app.get("/api/admin/topups", adminLimiter, (req, res) => {
-  if (!checkKey(req, res)) return;
-  res.json({ ok: true, topups: readTopups() });
 });
 
 // 1. ទាញបញ្ជីរឿងទាំងអស់
 app.get("/api/dramas", (_, res) => {
+  res.setHeader("Cache-Control", "no-store");
   res.json({ ok: true, dramas: readDramas() });
 });
 
-// 2. Admin Post រឿងថ្មី
+// 2. Admin Post រឿងថ្មី (គាំទ្រ Poster + ភាគទី 1)
 app.post(
   "/api/admin/upload",
-  adminLimiter,
   uploadMedia.fields([
     { name: "video", maxCount: 1 },
     { name: "poster", maxCount: 1 },
@@ -666,6 +438,7 @@ app.post(
     ];
 
     const firstVideoUrl = `/uploads/${videoFile.filename}`;
+    const nowIso = new Date().toISOString();
     const newDrama = {
       id: `d_${Date.now()}`,
       title: String(title).trim(),
@@ -676,7 +449,8 @@ app.post(
       posterUrl: posterFile ? `/uploads/posters/${posterFile.filename}` : "",
       videoUrl: firstVideoUrl,
       episodes: [{ ep: 1, videoUrl: firstVideoUrl, isVip: false }],
-      createdAt: new Date().toISOString(),
+      createdAt: nowIso,
+      updatedAt: nowIso,
     };
 
     list.unshift(newDrama);
@@ -691,8 +465,8 @@ app.post(
   }
 );
 
-// 3. Admin បន្ថែមភាគថ្មី
-app.post("/api/admin/dramas/:id/episodes", adminLimiter, uploadMedia.single("video"), (req, res) => {
+// 3. Admin បន្ថែមភាគថ្មី (Multi-Episode)
+app.post("/api/admin/dramas/:id/episodes", uploadMedia.single("video"), (req, res) => {
   const file = req.file;
   if (!checkKey(req, res)) {
     if (file) removeFileIfExists(`/uploads/${file.filename}`);
@@ -727,13 +501,14 @@ app.post("/api/admin/dramas/:id/episodes", adminLimiter, uploadMedia.single("vid
 
   drama.episodes.sort((a, b) => Number(a.ep) - Number(b.ep));
   drama.totalEps = Math.max(Number(drama.totalEps) || 1, drama.episodes.length, epNum);
+  drama.updatedAt = new Date().toISOString();
   writeDramas(list);
 
   res.json({ ok: true, drama });
 });
 
-// 4. Admin កែតម្រូវ
-app.put("/api/admin/dramas/:id", adminLimiter, (req, res) => {
+// 4. Admin កែតម្រូវចំណងជើង / Move Category / Rating / ភាគ
+app.put("/api/admin/dramas/:id", (req, res) => {
   if (!checkKey(req, res)) return;
   const { title, cat, rating, totalEps } = req.body;
 
@@ -745,13 +520,14 @@ app.put("/api/admin/dramas/:id", adminLimiter, (req, res) => {
   if (cat !== undefined) list[idx].cat = String(cat).trim();
   if (rating !== undefined) list[idx].rating = String(rating);
   if (totalEps !== undefined) list[idx].totalEps = Math.max(1, Number(totalEps) || 1);
+  list[idx].updatedAt = new Date().toISOString();
 
   writeDramas(list);
   res.json({ ok: true, drama: list[idx] });
 });
 
-// 5. Admin លុបរឿងចេញ
-app.delete("/api/admin/dramas/:id", adminLimiter, (req, res) => {
+// 5. Admin លុបរឿងចេញ (លុបទាំង Poster និងវីដេអូគ្រប់ភាគ)
+app.delete("/api/admin/dramas/:id", (req, res) => {
   if (!checkKey(req, res)) return;
   const list = readDramas();
   const idx = list.findIndex((d) => d.id === req.params.id);
@@ -768,8 +544,8 @@ app.delete("/api/admin/dramas/:id", adminLimiter, (req, res) => {
   res.json({ ok: true, removed });
 });
 
-// 6. Admin ប្ដូរ Logo
-app.post("/api/admin/logo", adminLimiter, uploadLogo.single("logo"), (req, res) => {
+// 6. Admin ប្ដូរ Logo / Profile
+app.post("/api/admin/logo", uploadLogo.single("logo"), (req, res) => {
   const uploaded = req.file;
   if (!checkKey(req, res)) {
     if (uploaded?.path && fs.existsSync(uploaded.path)) {
@@ -795,8 +571,8 @@ app.post("/api/admin/logo", adminLimiter, uploadLogo.single("logo"), (req, res) 
   res.json({ ok: true, logoUrl: `/logo.png?t=${Date.now()}` });
 });
 
+// បម្រើ Mini App (index.html) សម្រាប់ root path '/'
 app.get("/", (_, res) => {
-  res.setHeader("Cache-Control", "no-cache");
   const indexPath = path.join(__dirname, "index.html");
   if (!fs.existsSync(indexPath)) {
     return res.status(404).send("index.html not found");
@@ -804,6 +580,7 @@ app.get("/", (_, res) => {
   return res.sendFile(indexPath);
 });
 
+// Global Error Handler
 app.use((err, req, res, next) => {
   if (err) {
     if (err.code === "LIMIT_FILE_SIZE") {
@@ -817,7 +594,15 @@ app.use((err, req, res, next) => {
   next();
 });
 
-// Telegram Polling
+process.on("unhandledRejection", (reason) => {
+  console.error("Unhandled Rejection:", reason);
+});
+
+process.on("uncaughtException", (err) => {
+  console.error("Uncaught Exception:", err);
+});
+
+// Telegram Polling សម្រាប់ /start
 let lastUpdateId = 0;
 
 async function clearWebhookOnce() {
