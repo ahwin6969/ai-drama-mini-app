@@ -527,6 +527,197 @@
       margin-bottom: 14px;
     }
 
+    /* Profile UI (matching reference) */
+    .profile-hero {
+      background: radial-gradient(circle at 50% 0%, rgba(124, 58, 237, 0.25), rgba(20, 16, 34, 0.96) 72%);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: 22px 16px 18px;
+      text-align: center;
+      margin-bottom: 12px;
+    }
+
+    .avatar-ring {
+      width: 82px;
+      height: 82px;
+      border-radius: 50%;
+      margin: 0 auto 12px;
+      padding: 3px;
+      background: linear-gradient(135deg, var(--pink), var(--purple), var(--gold));
+      display: grid;
+      place-items: center;
+    }
+
+    .avatar-inner {
+      width: 100%;
+      height: 100%;
+      border-radius: 50%;
+      background: linear-gradient(135deg, #f43f5e, #fb923c);
+      display: grid;
+      place-items: center;
+      font-size: 28px;
+      font-weight: 700;
+      color: #fff;
+      overflow: hidden;
+    }
+
+    .avatar-inner img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+
+    .profile-name {
+      font-size: 20px;
+      font-weight: 700;
+      margin: 0;
+    }
+
+    .profile-handle {
+      font-size: 13px;
+      color: var(--muted);
+      margin-top: 2px;
+    }
+
+    .profile-id-row {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      margin-top: 6px;
+      font-size: 12px;
+      color: var(--muted);
+      cursor: pointer;
+    }
+
+    .vip-banner {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 14px 16px;
+      border-radius: 18px;
+      background: linear-gradient(90deg, rgba(124, 58, 237, 0.22), rgba(30, 24, 48, 0.96));
+      border: 1px solid rgba(251, 191, 36, 0.24);
+      margin-bottom: 12px;
+    }
+
+    .vip-badge-mini {
+      display: inline-block;
+      background: rgba(124, 58, 237, 0.35);
+      color: #e9d5ff;
+      font-size: 10px;
+      font-weight: 700;
+      padding: 2px 8px;
+      border-radius: 999px;
+      margin-bottom: 4px;
+    }
+
+    .btn-vip-buy {
+      border: none;
+      border-radius: 12px;
+      padding: 10px 16px;
+      background: linear-gradient(180deg, #fde047, #f59e0b);
+      color: #1f1300;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+
+    .stats-row {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+
+    .stat-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 16px 14px;
+      text-align: center;
+    }
+
+    .stat-num {
+      font-size: 22px;
+      font-weight: 700;
+      color: var(--red);
+    }
+
+    .stat-label {
+      font-size: 12px;
+      color: var(--muted);
+      margin-top: 3px;
+    }
+
+    .menu-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      overflow: hidden;
+      margin-bottom: 12px;
+    }
+
+    .menu-row {
+      width: 100%;
+      border: none;
+      border-bottom: 1px solid var(--border);
+      background: transparent;
+      color: var(--text);
+      padding: 14px 15px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      text-align: left;
+      cursor: pointer;
+    }
+
+    .menu-row:last-child { border-bottom: none; }
+
+    .menu-left {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      min-width: 0;
+    }
+
+    .menu-icon {
+      width: 34px;
+      height: 34px;
+      border-radius: 10px;
+      background: rgba(255, 255, 255, 0.06);
+      display: grid;
+      place-items: center;
+      font-size: 16px;
+      flex-shrink: 0;
+    }
+
+    .menu-title { font-size: 14px; font-weight: 700; }
+    .menu-sub { font-size: 11px; color: var(--muted); margin-top: 1px; }
+
+    .lang-switch {
+      display: inline-flex;
+      background: rgba(255, 255, 255, 0.06);
+      border-radius: 10px;
+      padding: 3px;
+      gap: 2px;
+    }
+
+    .lang-opt {
+      padding: 4px 10px;
+      border-radius: 8px;
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--muted);
+    }
+
+    .lang-opt.active {
+      background: rgba(255, 255, 255, 0.14);
+      color: #fff;
+    }
+
     .ledger-list {
       margin-top: 12px;
       display: flex;
@@ -873,7 +1064,7 @@
       </div>
 
       <div class="section-head">
-        <h3 class="section-title">រឿងកំពុងពេញនិយម</h3>
+        <h3 class="section-title" id="trendingTitle">រឿងកំពុងពេញនិយម</h3>
         <button class="checkin-link" onclick="openCheckin()">🎁 ចុះវត្តមាន</button>
       </div>
       <div class="grid" id="dramaGrid"></div>
@@ -882,14 +1073,15 @@
     <!-- Tab: Library -->
     <section id="tab-library" style="display: none;">
       <div class="section-head">
-        <h3 class="section-title">📚 បណ្ណាល័យ (រឿងដែលបានរក្សាទុក)</h3>
+        <h3 class="section-title" id="libraryTitle">📚 បណ្ណាល័យ (រឿងដែលបានរក្សាទុក)</h3>
       </div>
       <div class="grid" id="libraryGrid"></div>
     </section>
 
     <!-- Tab: Wallet / Profile -->
     <section id="tab-info" style="display: none;">
-      <div class="panel">
+      <div id="profileContainer"></div>
+      <div class="panel" id="walletPanel" style="display: none;">
         <h3 id="infoTitle" style="margin-top: 0;">ព័ត៌មាន</h3>
         <p id="infoBody" style="color: var(--muted); font-size: 13px; line-height: 1.6;"></p>
         <div id="infoExtra"></div>
@@ -992,16 +1184,17 @@
 
   <!-- Bottom Nav (4 Tabs) -->
   <nav class="bottom-nav">
-    <button class="nav-item active" id="nav-home" onclick="switchTab('home')"><span class="nav-icon">🏠</span><span>ទំព័រដើម</span></button>
-    <button class="nav-item" id="nav-library" onclick="switchTab('library')"><span class="nav-icon">📚</span><span>បណ្ណាល័យ</span></button>
-    <button class="nav-item" id="nav-wallet" onclick="switchTab('wallet')"><span class="nav-icon">👛</span><span>កាបូបលុយ</span></button>
-    <button class="nav-item" id="nav-profile" onclick="switchTab('profile')"><span class="nav-icon">👤</span><span>គណនី</span></button>
+    <button class="nav-item active" id="nav-home" onclick="switchTab('home')"><span class="nav-icon">🏠</span><span id="navHomeLabel">ទំព័រដើម</span></button>
+    <button class="nav-item" id="nav-library" onclick="switchTab('library')"><span class="nav-icon">📚</span><span id="navLibLabel">បណ្ណាល័យ</span></button>
+    <button class="nav-item" id="nav-wallet" onclick="switchTab('wallet')"><span class="nav-icon">👛</span><span id="navWalletLabel">កាបូបលុយ</span></button>
+    <button class="nav-item" id="nav-profile" onclick="switchTab('profile')"><span class="nav-icon">👤</span><span id="navProfileLabel">គណនី</span></button>
   </nav>
 
   <script>
-    // [CONFIG] ប្ដូរឈ្មោះ Bot Username និង Mini App Short Name ឱ្យត្រូវនឹង Bot របស់អ្នក
+    // [CONFIG] ប្ដូរឈ្មោះ Bot Username, Mini App Short Name និង Channel Link ឱ្យត្រូវនឹង Bot របស់អ្នក
     const TELEGRAM_BOT_USERNAME = "YOUR_BOT_USERNAME";
     const TELEGRAM_APP_NAME = "app";
+    const TELEGRAM_CHANNEL_URL = "https://t.me/YOUR_CHANNEL_USERNAME";
 
     const tg = window.Telegram?.WebApp;
     if (tg) {
@@ -1101,7 +1294,8 @@
           unlocked: raw.unlocked && typeof raw.unlocked === "object" ? raw.unlocked : {},
           lastWatched: raw.lastWatched || null,
           positions: raw.positions && typeof raw.positions === "object" ? raw.positions : {},
-          ledger: Array.isArray(raw.ledger) ? raw.ledger : []
+          ledger: Array.isArray(raw.ledger) ? raw.ledger : [],
+          lang: raw.lang === "en" ? "en" : "km"
         };
       }
       const v2 = JSON.parse(localStorage.getItem("ai_drama_state_v2") || "null");
@@ -1110,11 +1304,12 @@
         streak: v2 ? (Number(v2.dayIndex) || 0) % 7 : 0,
         lastClaimDay: "",
         claimedToday: false,
-        favorites: Array.isArray(v2?.favorites) ? v2.favorites : {},
+        favorites: Array.isArray(v2?.favorites) ? v2.favorites : [],
         unlocked: v2?.unlocked && typeof v2.unlocked === "object" ? v2.unlocked : {},
         lastWatched: v2?.lastWatched || null,
         positions: {},
-        ledger: []
+        ledger: [],
+        lang: "km"
       };
     }
 
@@ -1136,6 +1331,17 @@
       state.ledger = state.ledger.slice(0, 20);
     }
 
+    function applyLanguageUI() {
+      const isEn = state.lang === "en";
+      document.getElementById("navHomeLabel").textContent = isEn ? "Home" : "ទំព័រដើម";
+      document.getElementById("navLibLabel").textContent = isEn ? "Library" : "បណ្ណាល័យ";
+      document.getElementById("navWalletLabel").textContent = isEn ? "Wallet" : "កាបូបលុយ";
+      document.getElementById("navProfileLabel").textContent = isEn ? "Profile" : "គណនី";
+      document.getElementById("trendingTitle").textContent = isEn ? "Trending Dramas" : "រឿងកំពុងពេញនិយម";
+      document.getElementById("searchInput").placeholder = isEn ? "🔍 Search dramas..." : "🔍 ស្វែងរករឿងភាគ...";
+      document.getElementById("libraryTitle").textContent = isEn ? "📚 Library (Saved Dramas)" : "📚 បណ្ណាល័យ (រឿងដែលបានរក្សាទុក)";
+    }
+
     function renderInfoTabIfActive() {
       if (document.getElementById("nav-wallet")?.classList.contains("active")) {
         renderWalletView();
@@ -1147,6 +1353,7 @@
     function saveState() {
       localStorage.setItem(storageKey, JSON.stringify(state));
       document.getElementById("coinBtn").textContent = formatMoneyFromCents(state.balanceCents);
+      applyLanguageUI();
       renderInfoTabIfActive();
     }
 
@@ -1665,8 +1872,8 @@
     }
 
     // Mini App Deep Link Share (clean URL without #tgWebAppData)
-    function buildMiniAppShareLink(dramaId, epNum) {
-      const payload = `drama_${encodeURIComponent(dramaId)}_ep_${Number(epNum) || 1}`;
+    function buildMiniAppShareLink(dramaId, epNum, extraPayload = "") {
+      const payload = extraPayload || `drama_${encodeURIComponent(dramaId)}_ep_${Number(epNum) || 1}`;
       if (TELEGRAM_BOT_USERNAME && TELEGRAM_BOT_USERNAME !== "YOUR_BOT_USERNAME") {
         return TELEGRAM_APP_NAME
           ? `https://t.me/${TELEGRAM_BOT_USERNAME}/${TELEGRAM_APP_NAME}?startapp=${payload}`
@@ -1678,29 +1885,63 @@
       return url.toString();
     }
 
-    function shareCurrentDrama() {
-      if (!currentDrama) return;
-      haptic();
-      const link = buildMiniAppShareLink(currentDrama.id, currentEp);
+    function copyTextSafe(text, successMsg) {
       if (navigator.clipboard?.writeText) {
-        navigator.clipboard.writeText(link)
-          .then(() => showToast("🔗 បានចម្លង Link ចូលមើលរឿង"))
-          .catch(() => showToast(link));
+        navigator.clipboard.writeText(text)
+          .then(() => showToast(successMsg))
+          .catch(() => showToast(text));
       } else {
         const ta = document.createElement("textarea");
-        ta.value = link;
+        ta.value = text;
         ta.style.position = "fixed";
         ta.style.opacity = "0";
         document.body.appendChild(ta);
         ta.select();
         try {
           document.execCommand("copy");
-          showToast("🔗 បានចម្លង Link ចូលមើលរឿង");
+          showToast(successMsg);
         } catch (_) {
-          showToast(link);
+          showToast(text);
         }
         document.body.removeChild(ta);
       }
+    }
+
+    function shareCurrentDrama() {
+      if (!currentDrama) return;
+      haptic();
+      const link = buildMiniAppShareLink(currentDrama.id, currentEp);
+      copyTextSafe(link, "🔗 បានចម្លង Link ចូលមើលរឿង");
+    }
+
+    function copyUserId() {
+      haptic();
+      const idText = String(user?.id || "guest");
+      copyTextSafe(idText, `📋 បានចម្លង ID: ${idText}`);
+    }
+
+    function inviteFriends() {
+      haptic();
+      const refCode = user?.id ? `ref_${user.id}` : "ref_guest";
+      const link = buildMiniAppShareLink("", 1, refCode);
+      copyTextSafe(link, "🎁 បានចម្លង Link អញ្ជើញមិត្តភក្តិ");
+    }
+
+    function openTelegramChannel() {
+      haptic();
+      if (tg?.openTelegramLink && TELEGRAM_CHANNEL_URL.startsWith("https://t.me/")) {
+        tg.openTelegramLink(TELEGRAM_CHANNEL_URL);
+      } else {
+        window.open(TELEGRAM_CHANNEL_URL, "_blank", "noopener,noreferrer");
+      }
+    }
+
+    function toggleLanguage() {
+      haptic();
+      state.lang = state.lang === "en" ? "km" : "en";
+      saveState();
+      renderProfileView();
+      showToast(state.lang === "en" ? "🌐 Switched to English" : "🌐 បានប្ដូរទៅភាសាខ្មែរ");
     }
 
     function openFromStartParam() {
@@ -1776,13 +2017,15 @@
       document.getElementById("playerModal").classList.remove("open");
     }
 
-    // Tabs
-    function renderWalletView() {
-      document.getElementById("infoTitle").textContent = "👛 កាបូបលុយរបស់ខ្ញុំ";
-      document.getElementById("infoBody").textContent =
-        `សមតុល្យបច្ចុប្បន្ន៖ ${formatMoneyFromCents(state.balanceCents)} • ចុះវត្តមានរៀងរាល់ថ្ងៃដើម្បីទទួលរង្វាន់ដល់ $0.50 នៅថ្ងៃទី 7 ។`;
+    function getPurchasedStats() {
+      const keys = Object.keys(state.unlocked || {}).filter(k => state.unlocked[k]);
+      const dramaIds = new Set(keys.map(k => k.replace(/_\d+$/, "")));
+      return { purchasedDramas: dramaIds.size, purchasedEpisodes: keys.length };
+    }
+
+    function renderLedgerHTML() {
       const items = Array.isArray(state.ledger) ? state.ledger : [];
-      document.getElementById("infoExtra").innerHTML = items.length
+      return items.length
         ? `<div class="ledger-list">${items.map(it => `
             <div class="ledger-item">
               <span>${escapeHtml(it.title)} <span style="color:var(--muted);">(${escapeHtml(it.at || "")})</span></span>
@@ -1792,13 +2035,119 @@
         : `<div style="color:var(--muted);font-size:12px;margin-top:8px;">មិនទាន់មានប្រវត្តិប្រតិបត្តិការទេ</div>`;
     }
 
+    // Tabs
+    function renderWalletView() {
+      document.getElementById("profileContainer").innerHTML = "";
+      const panel = document.getElementById("walletPanel");
+      panel.style.display = "block";
+      document.getElementById("infoTitle").textContent = state.lang === "en" ? "👛 My Wallet" : "👛 កាបូបលុយរបស់ខ្ញុំ";
+      document.getElementById("infoBody").textContent = state.lang === "en"
+        ? `Current balance: ${formatMoneyFromCents(state.balanceCents)} • Check in daily for up to $0.50 on Day 7.`
+        : `សមតុល្យបច្ចុប្បន្ន៖ ${formatMoneyFromCents(state.balanceCents)} • ចុះវត្តមានរៀងរាល់ថ្ងៃដើម្បីទទួលរង្វាន់ដល់ $0.50 នៅថ្ងៃទី 7 ។`;
+      document.getElementById("infoExtra").innerHTML = renderLedgerHTML();
+    }
+
     function renderProfileView() {
-      document.getElementById("infoTitle").textContent = "👤 ព័ត៌មានគណនី";
-      document.getElementById("infoBody").textContent =
-        user
-          ? `ឈ្មោះ៖ ${user.first_name} ${user.last_name || ""} • Telegram ID: ${user.id}`
-          : "កំពុងប្រើប្រាស់ក្នុង Test Mode (មិនទាន់មាន Telegram initData)។";
-      document.getElementById("infoExtra").innerHTML = "";
+      const isEn = state.lang === "en";
+      const fullName = user
+        ? `${user.first_name || ""} ${user.last_name || ""}`.trim() || "User"
+        : "Sok Mean";
+      const handle = user?.username ? `@${user.username}` : "@SokmeanOfficial";
+      const idText = user?.id ? String(user.id) : "7649619488";
+      const initials = fullName.split(/\s+/).map(p => p[0]).join("").slice(0, 2).toUpperCase() || "AI";
+      const photoUrl = isSafeMediaUrl(user?.photo_url) ? user.photo_url : "";
+      const { purchasedDramas, purchasedEpisodes } = getPurchasedStats();
+      const dayNum = Math.max(1, Math.min(7, (Number(state.streak) || 0) + (isClaimedToday() ? 0 : 1)));
+      const nextReward = formatMoneyFromCents(rewardCents[(dayNum - 1) % 7]);
+
+      document.getElementById("walletPanel").style.display = "none";
+      document.getElementById("profileContainer").innerHTML = `
+        <div class="profile-hero">
+          <div class="avatar-ring">
+            <div class="avatar-inner">
+              ${photoUrl ? `<img src="${escapeHtml(photoUrl)}" alt="Avatar" />` : escapeHtml(initials)}
+            </div>
+          </div>
+          <h2 class="profile-name">${escapeHtml(fullName)}</h2>
+          <div class="profile-handle">${escapeHtml(handle)}</div>
+          <div class="profile-id-row" onclick="copyUserId()">
+            <span>ID ${escapeHtml(idText)}</span>
+            <span>📋</span>
+          </div>
+        </div>
+
+        <div class="vip-banner">
+          <div>
+            <span class="vip-badge-mini">${isEn ? "Standard Account" : "គណនីធម្មតា"}</span>
+            <div style="font-size: 14px; font-weight: 700;">
+              ${isEn ? "Upgrade to VIP to watch all dramas" : "ក្លាយជា VIP ដើម្បីមើលគ្រប់រឿង"}
+            </div>
+          </div>
+          <button class="btn-vip-buy" onclick="openVipModal()">${isEn ? "Buy VIP" : "ទិញ VIP"}</button>
+        </div>
+
+        <div class="stats-row">
+          <div class="stat-card">
+            <div class="stat-num">${purchasedDramas}</div>
+            <div class="stat-label">${isEn ? "Purchased Dramas" : "រឿងដែលបានទិញ"}</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-num">${purchasedEpisodes}</div>
+            <div class="stat-label">${isEn ? "Purchased Episodes" : "ភាគដែលបានទិញ"}</div>
+          </div>
+        </div>
+
+        <div class="menu-card">
+          <button class="menu-row" onclick="toggleLanguage()">
+            <div class="menu-left">
+              <span class="menu-icon">🌐</span>
+              <div><div class="menu-title">${isEn ? "Language" : "ភាសា"}</div></div>
+            </div>
+            <div class="lang-switch">
+              <span class="lang-opt ${!isEn ? "active" : ""}">ខ្មែរ</span>
+              <span class="lang-opt ${isEn ? "active" : ""}">EN</span>
+            </div>
+          </button>
+
+          <button class="menu-row" onclick="openCheckin()">
+            <div class="menu-left">
+              <span class="menu-icon">🔥</span>
+              <div>
+                <div class="menu-title">${isEn ? "Daily Check-in" : "ចុះវត្តមានប្រចាំថ្ងៃ"}</div>
+                <div class="menu-sub">${isEn ? `Day ${dayNum}/7 • Reward ${nextReward}` : `ថ្ងៃទី ${dayNum}/7 • ទទួល ${nextReward}`}</div>
+              </div>
+            </div>
+            <span style="color: var(--muted);">›</span>
+          </button>
+
+          <button class="menu-row" onclick="inviteFriends()">
+            <div class="menu-left">
+              <span class="menu-icon">🎁</span>
+              <div>
+                <div class="menu-title">${isEn ? "Invite Friends" : "អញ្ជើញមិត្តភក្តិ"}</div>
+                <div class="menu-sub">${isEn ? "Earn 20% from friends' top-ups" : "ទទួលបាន 20% ពីរាល់ការបញ្ចូលលុយរបស់មិត្ត"}</div>
+              </div>
+            </div>
+            <span style="color: var(--muted);">›</span>
+          </button>
+
+          <button class="menu-row" onclick="openTelegramChannel()">
+            <div class="menu-left">
+              <span class="menu-icon">✈️</span>
+              <div>
+                <div class="menu-title">${isEn ? "Join Telegram Channel" : "ចូលរួមឆានែល Telegram"}</div>
+                <div class="menu-sub">${isEn ? "Follow new releases & broadcasts" : "តាមដានរឿងថ្មីៗ និងការផ្សព្វផ្សាយ"}</div>
+              </div>
+            </div>
+            <span style="color: var(--muted);">›</span>
+          </button>
+        </div>
+
+        <div class="panel">
+          <div style="font-size: 13px; font-weight: 700;">${isEn ? "Wallet History" : "ប្រវត្តិកាបូបលុយ"}</div>
+          ${renderLedgerHTML()}
+        </div>
+      `;
     }
 
     function switchTab(tab) {
