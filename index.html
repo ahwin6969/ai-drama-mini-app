@@ -1077,6 +1077,16 @@
       return serverSynced ? Boolean(state.claimedToday) : state.lastClaimDay === localDayKey();
     }
 
+    function computeClaimedCentsFromStreak(streak, claimedToday) {
+      const s = Math.max(0, Math.min(7, Number(streak) || 0));
+      const count = claimedToday ? Math.max(s, 1) : s;
+      let sum = 0;
+      for (let i = 0; i < Math.min(7, count); i++) {
+        sum += rewardCents[i];
+      }
+      return sum;
+    }
+
     function getBgStyle(d) {
       if (isSafeMediaUrl(d.posterUrl)) {
         const version = d.updatedAt || d.createdAt || d.id || "";
@@ -1278,12 +1288,23 @@
         const data = await res.json();
         if (!data?.ok) return false;
 
+        const prevCents = Number(state.balanceCents) || 0;
         const serverCents = Math.round((Number(data.balance) || 0) * 100);
         const serverStreak = Number(data.streak);
         const serverClaimed = Boolean(data.claimedToday);
 
-        // រក្សាសមតុល្យខ្ពស់ជាងបណ្ដោះអាសន្ន បើ server មិនទាន់ sync តម្លៃពេញលេញ (កុំឱ្យធ្លាក់ពី $0.04 មក $0.02)
-        state.balanceCents = Math.max(Number(state.balanceCents) || 0, serverCents);
+        // បើ server មាន streak ដូចជា 2 (ថ្ងៃទី 1 + ថ្ងៃទី 2 = $0.04) តែ balance នៅ $0.02 ឱ្យយកតម្លៃធំជាងបណ្ដោះអាសន្ន
+        const streakExpectedCents = Number.isFinite(serverStreak)
+          ? computeClaimedCentsFromStreak(serverStreak, serverClaimed)
+          : 0;
+
+        const nextCents = Math.max(prevCents, serverCents, streakExpectedCents);
+        if (nextCents > prevCents && serverSynced) {
+          pushLedger("ធ្វើសមកាលកម្មរង្វាន់ចុះវត្តមាន", nextCents - prevCents);
+          showToast(`💰 បានបូក +${formatMoneyFromCents(nextCents - prevCents)} ចូលកាបូប`);
+        }
+
+        state.balanceCents = nextCents;
         if (Number.isFinite(serverStreak)) {
           state.streak = serverStreak >= state.streak ? (serverStreak % 7) : state.streak;
         }
@@ -1595,7 +1616,7 @@
       unlocking = false;
     }
 
-    // Mini App Deep Link Share
+    // Mini App Deep Link Share (clean URL without #tgWebAppData)
     function buildMiniAppShareLink(dramaId, epNum) {
       const payload = `drama_${encodeURIComponent(dramaId)}_ep_${Number(epNum) || 1}`;
       if (TELEGRAM_BOT_USERNAME && TELEGRAM_BOT_USERNAME !== "YOUR_BOT_USERNAME") {
@@ -1603,7 +1624,7 @@
           ? `https://t.me/${TELEGRAM_BOT_USERNAME}/${TELEGRAM_APP_NAME}?startapp=${payload}`
           : `https://t.me/${TELEGRAM_BOT_USERNAME}?startapp=${payload}`;
       }
-      const url = new URL(window.location.href);
+      const url = new URL(window.location.origin + window.location.pathname);
       url.searchParams.set("drama", dramaId);
       url.searchParams.set("ep", String(epNum || 1));
       return url.toString();
