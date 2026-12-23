@@ -148,6 +148,7 @@ app.use(express.json({ limit: "20mb" }));
 app.use(express.urlencoded({ extended: true, limit: "20mb" }));
 
 app.get("/logo.png", (_, res) => {
+  res.setHeader("Cache-Control", "no-cache");
   if (fs.existsSync(LOGO_FILE)) return res.sendFile(LOGO_FILE);
   if (fs.existsSync(DEFAULT_LOGO_FILE)) return res.sendFile(DEFAULT_LOGO_FILE);
   return res.status(404).end();
@@ -210,6 +211,14 @@ function readDramas() {
 
 function writeDramas(list) {
   writeJsonAtomic(DATA_FILE, list);
+}
+
+function computeDramaTotalEps(drama) {
+  const listLen = Array.isArray(drama?.episodes) ? drama.episodes.length : 0;
+  const maxEp = Array.isArray(drama?.episodes)
+    ? drama.episodes.reduce((m, e) => Math.max(m, Number(e?.ep) || 0), 0)
+    : 0;
+  return Math.max(1, Number(drama?.totalEps) || 0, listLen, maxEp);
 }
 
 // --- Check-in & Wallet Persistence ---
@@ -319,7 +328,7 @@ function isPathInside(parent, target) {
 
 function removeFileIfExists(relativeUrl) {
   if (!relativeUrl || typeof relativeUrl !== "string") return;
-  const cleanRel = relativeUrl.replace(/^\/+/, "");
+  const cleanRel = relativeUrl.split("?")[0].replace(/^\/+/, "");
   const roots = [BASE_DATA_DIR, __dirname];
   for (const root of roots) {
     const fullPath = path.resolve(root, cleanRel);
@@ -980,6 +989,35 @@ app.post(
   }
 );
 
+app.post("/api/admin/dramas/:id/poster", uploadMedia.single("poster"), (req, res) => {
+  const file = req.file;
+  if (!checkKey(req, res)) {
+    if (file) removeFileIfExists(`/uploads/posters/${file.filename}`);
+    return;
+  }
+
+  const list = readDramas();
+  const drama = list.find((d) => d.id === req.params.id);
+  if (!drama) {
+    if (file) removeFileIfExists(`/uploads/posters/${file.filename}`);
+    return res.status(404).json({ ok: false, message: "រកមិនឃើញរឿងនេះទេ" });
+  }
+  if (!file) {
+    return res.status(400).json({ ok: false, message: "សូមជ្រើសរើសរូប Poster!" });
+  }
+
+  const oldPosterUrl = drama.posterUrl;
+  drama.posterUrl = `/uploads/posters/${file.filename}`;
+  drama.updatedAt = new Date().toISOString();
+  writeDramas(list);
+
+  if (oldPosterUrl && oldPosterUrl !== drama.posterUrl) {
+    removeFileIfExists(oldPosterUrl);
+  }
+
+  res.json({ ok: true, drama });
+});
+
 app.post("/api/admin/dramas/:id/episodes", uploadMedia.single("video"), (req, res) => {
   const file = req.file;
   if (!checkKey(req, res)) {
@@ -1006,8 +1044,8 @@ app.post("/api/admin/dramas/:id/episodes", uploadMedia.single("video"), (req, re
   const videoUrl = `/uploads/${file.filename}`;
 
   const existingIdx = drama.episodes.findIndex((e) => Number(e.ep) === epNum);
+  const oldVideoUrl = existingIdx !== -1 ? drama.episodes[existingIdx].videoUrl : "";
   if (existingIdx !== -1) {
-    removeFileIfExists(drama.episodes[existingIdx].videoUrl);
     drama.episodes[existingIdx] = { ep: epNum, videoUrl, isVip };
   } else {
     drama.episodes.push({ ep: epNum, videoUrl, isVip });
@@ -1017,6 +1055,58 @@ app.post("/api/admin/dramas/:id/episodes", uploadMedia.single("video"), (req, re
   drama.totalEps = Math.max(Number(drama.totalEps) || 1, drama.episodes.length, epNum);
   drama.updatedAt = new Date().toISOString();
   writeDramas(list);
+
+  if (oldVideoUrl && oldVideoUrl !== videoUrl) {
+    const stillUsed =
+      drama.videoUrl === oldVideoUrl ||
+      drama.episodes.some((e) => e.videoUrl === oldVideoUrl) ||
+      list.some(
+        (d) =>
+          d.videoUrl === oldVideoUrl ||
+          (Array.isArray(d.episodes) && d.episodes.some((e) => e.videoUrl === oldVideoUrl))
+      );
+    if (!stillUsed) removeFileIfExists(oldVideoUrl);
+  }
+
+  res.json({ ok: true, drama });
+});
+
+app.delete("/api/admin/dramas/:id/episodes/:ep", (req, res) => {
+  if (!checkKey(req, res)) return;
+
+  const epNum = Number(req.params.ep);
+  if (!Number.isInteger(epNum) || epNum < 1) {
+    return res.status(400).json({ ok: false, message: "លេខភាគមិនត្រឹមត្រូវទេ" });
+  }
+
+  const list = readDramas();
+  const drama = list.find((d) => d.id === req.params.id);
+  if (!drama) return res.status(404).json({ ok: false, message: "រកមិនឃើញរឿងនេះទេ" });
+
+  drama.episodes = Array.isArray(drama.episodes) ? drama.episodes : [];
+  const target = drama.episodes.find((e) => Number(e.ep) === epNum);
+  if (!target) return res.status(404).json({ ok: false, message: "រកមិនឃើញភាគនេះទេ" });
+
+  const removedVideoUrl = target.videoUrl;
+  drama.episodes = drama.episodes.filter((e) => Number(e.ep) !== epNum);
+  drama.totalEps = computeDramaTotalEps({
+    ...drama,
+    totalEps: Math.max(1, drama.episodes.length),
+  });
+  drama.updatedAt = new Date().toISOString();
+  writeDramas(list);
+
+  const stillReferenced =
+    drama.videoUrl === removedVideoUrl ||
+    drama.episodes.some((e) => e.videoUrl === removedVideoUrl) ||
+    list.some(
+      (d) =>
+        d.videoUrl === removedVideoUrl ||
+        (Array.isArray(d.episodes) && d.episodes.some((e) => e.videoUrl === removedVideoUrl))
+    );
+  if (!stillReferenced) {
+    removeFileIfExists(removedVideoUrl);
+  }
 
   res.json({ ok: true, drama });
 });
@@ -1079,7 +1169,8 @@ app.post("/api/admin/logo", uploadLogo.single("logo"), (req, res) => {
     return res.status(500).json({ ok: false, message: "មិនអាចរក្សាទុក Logo បានទេ" });
   }
 
-  res.json({ ok: true, logoUrl: `/logo.png?t=${Date.now()}` });
+  const logoUpdatedAt = Date.now();
+  res.json({ ok: true, logoUrl: `/logo.png?t=${logoUpdatedAt}`, logoUpdatedAt });
 });
 
 app.get("/", (_, res) => {
@@ -1201,3 +1292,4 @@ app.listen(PORT, async () => {
   await syncMenuButton();
   pollTelegramUpdates();
 });
+```[cite: 6]
