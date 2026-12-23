@@ -1220,7 +1220,7 @@
   <!-- Header -->
   <header class="topbar">
     <div class="brand">
-      <img src="/logo.png" alt="AI_Drama" class="brand-logo-img" onerror="this.style.display='none'" />
+      <img id="headerLogo" src="/logo.png" alt="AI_Drama" class="brand-logo-img" onerror="this.style.display='none'" />
       <div>
         <div class="brand-name">AI_DRAMA</div>
         <div class="brand-sub" id="userSub">Mini App</div>
@@ -1509,6 +1509,21 @@
       if (!version) return url;
       const sep = url.includes("?") ? "&" : "?";
       return `${url}${sep}v=${encodeURIComponent(String(version))}`;
+    }
+
+    function getDramaTotalEps(d) {
+      const listLen = Array.isArray(d?.episodes) ? d.episodes.length : 0;
+      const maxEp = Array.isArray(d?.episodes)
+        ? d.episodes.reduce((m, e) => Math.max(m, Number(e?.ep) || 0), 0)
+        : 0;
+      return Math.max(1, Number(d?.totalEps) || 0, listLen, maxEp);
+    }
+
+    function refreshHeaderLogo(version) {
+      const logoEl = document.getElementById("headerLogo");
+      if (!logoEl) return;
+      logoEl.style.display = "";
+      logoEl.src = withCacheBust("/logo.png", version || Date.now());
     }
 
     let toastTimer;
@@ -1883,7 +1898,7 @@
             <h2 class="hero-title">${escapeHtml(h.title)}</h2>
             <div class="hero-meta">
               <span style="color: var(--gold); font-weight: 700;">⭐ ${escapeHtml(h.rating || "9.2")}</span>
-              <span>${Number(h.totalEps) || 1} ភាគ</span>
+              <span>${getDramaTotalEps(h)} ភាគ</span>
               <span class="meta-tag">AI Drama</span>
             </div>
             <div class="hero-actions">
@@ -1925,7 +1940,7 @@
         box.innerHTML = "";
         return;
       }
-      const total = Math.max(1, Number(d.totalEps) || 1);
+      const total = getDramaTotalEps(d);
       const ep = Math.min(total, Math.max(1, Number(state.lastWatched.ep) || 1));
       const pct = Math.min(100, Math.round((ep / total) * 100));
       const sec = Math.floor(Number(state.positions?.[`${d.id}_${ep}`]) || 0);
@@ -1977,6 +1992,7 @@
 
     function cardHTML(d) {
       const saved = state.favorites.includes(d.id);
+      const totalEps = getDramaTotalEps(d);
       return `
         <div class="drama-card" onclick="openPlayer('${escapeHtml(d.id)}')">
           <div class="thumb" style="${getBgStyle(d)}">
@@ -1988,7 +2004,7 @@
           </div>
           <div class="drama-body">
             <div class="drama-title">${escapeHtml(d.title)}</div>
-            <div class="drama-sub">${Number(d.totalEps) || 1} ភាគ • 2 ភាគឥតគិតថ្លៃ</div>
+            <div class="drama-sub">${totalEps} ភាគ • 2 ភាគឥតគិតថ្លៃ</div>
           </div>
         </div>
       `;
@@ -2195,7 +2211,7 @@
       clearAutoNext();
       currentDrama = dramas.find(d => d.id === dramaId);
       if (!currentDrama) return;
-      const total = Math.max(1, Number(currentDrama.totalEps) || 1);
+      const total = getDramaTotalEps(currentDrama);
       const fallbackEp = startEp ?? (state.lastWatched?.dramaId === dramaId ? state.lastWatched.ep : 1);
       currentEp = Math.min(total, Math.max(1, Number(fallbackEp) || 1));
       document.getElementById("playerTitle").textContent = currentDrama.title;
@@ -2242,7 +2258,7 @@
           }
         });
         video.addEventListener("ended", () => {
-          const total = Math.max(1, Number(currentDrama.totalEps) || 1);
+          const total = getDramaTotalEps(currentDrama);
           if (currentEp < total) {
             let left = 4;
             const bar = document.getElementById("autoNextBar");
@@ -2264,7 +2280,7 @@
         screen.innerHTML = `<div>មិនទាន់មានវីដេអូសម្រាប់ភាគទី ${currentEp} ទេ</div>`;
       }
 
-      const total = Math.max(1, Number(currentDrama.totalEps) || 1);
+      const total = getDramaTotalEps(currentDrama);
       const epGrid = document.getElementById("epGrid");
       epGrid.innerHTML = Array.from({ length: total }, (_, i) => {
         const epNum = i + 1;
@@ -2285,7 +2301,7 @@
 
     function stepEpisode(delta) {
       if (!currentDrama) return;
-      const total = Math.max(1, Number(currentDrama.totalEps) || 1);
+      const total = getDramaTotalEps(currentDrama);
       const next = currentEp + delta;
       if (next < 1 || next > total) return;
       currentEp = next;
@@ -2725,6 +2741,7 @@
         const data = await res.json();
         if (data.ok && Array.isArray(data.dramas)) {
           dramas = data.dramas;
+          refreshHeaderLogo(dramas[0]?.updatedAt || Date.now());
         }
       } catch (err) {
         console.error("Failed to load dramas:", err);
