@@ -15,7 +15,7 @@
       display: flex;
       justify-content: center;
     }
-    .wrap { width: 100%; max-width: 820px; }
+    .wrap { width: 100%; max-width: 880px; }
     .header {
       display: flex;
       align-items: center;
@@ -61,11 +61,13 @@
       font-weight: 700;
       cursor: pointer;
     }
+    .btn:disabled { opacity: 0.6; cursor: not-allowed; }
     .btn-full { width: 100%; margin-top: 14px; padding: 11px; font-size: 13px; }
     .btn-save { background: #10b981; }
     .btn-del { background: #e11d48; }
     .btn-ep { background: #3b82f6; }
     .btn-play { background: #6366f1; }
+    .btn-ghost { background: #261f3d; border: 1px solid rgba(255,255,255,0.12); }
     .progress-wrap {
       display: none;
       margin-top: 12px;
@@ -92,9 +94,31 @@
       border-radius: 999px;
       font-size: 12px;
       display: none;
-      z-index: 99;
+      z-index: 120;
     }
-    .filter-bar { display: grid; grid-template-columns: 2fr 1fr; gap: 10px; margin-bottom: 12px; }
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+    .stat-box {
+      background: #1a152b;
+      border: 1px solid rgba(255,255,255,0.08);
+      border-radius: 12px;
+      padding: 12px;
+      cursor: pointer;
+    }
+    .stat-box:hover { border-color: rgba(236,72,153,0.5); }
+    .stat-num { font-size: 20px; font-weight: 700; color: #fff; }
+    .stat-lbl { font-size: 11px; color: #988fb5; margin-top: 2px; }
+    .filter-bar {
+      display: grid;
+      grid-template-columns: 2fr 1fr 1fr auto;
+      gap: 10px;
+      margin-bottom: 12px;
+      align-items: center;
+    }
     .video-list { display: flex; flex-direction: column; gap: 10px; }
     .video-item {
       background: #1a152b;
@@ -105,6 +129,20 @@
       flex-direction: column;
       gap: 10px;
     }
+    .item-main {
+      display: grid;
+      grid-template-columns: 64px 1fr;
+      gap: 12px;
+      align-items: center;
+    }
+    .thumb {
+      width: 64px;
+      height: 86px;
+      border-radius: 8px;
+      object-fit: cover;
+      background: #110d1d;
+      border: 1px solid rgba(255,255,255,0.1);
+    }
     .item-top {
       display: grid;
       grid-template-columns: 2fr 1.2fr 0.7fr 0.7fr;
@@ -112,6 +150,57 @@
     }
     .item-actions { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; justify-content: space-between; }
     .ep-tag { font-size: 11px; color: #988fb5; }
+    .preview-thumb {
+      display: none;
+      margin-top: 8px;
+      width: 96px;
+      height: 128px;
+      object-fit: cover;
+      border-radius: 8px;
+      border: 1px solid rgba(255,255,255,0.14);
+    }
+    .file-meta { font-size: 11px; color: #988fb5; margin-top: 4px; }
+    .pager {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-top: 12px;
+      font-size: 12px;
+      color: #988fb5;
+    }
+    .ep-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      max-height: 280px;
+      overflow-y: auto;
+      margin: 10px 0 14px 0;
+    }
+    .ep-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      background: #1a152b;
+      border: 1px solid rgba(255,255,255,0.08);
+      border-radius: 10px;
+      padding: 8px 10px;
+      font-size: 12px;
+    }
+    .badge {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 10px;
+      font-weight: 700;
+      background: rgba(59,130,246,0.2);
+      color: #93c5fd;
+    }
+    .badge-vip {
+      background: rgba(236,72,153,0.22);
+      color: #f9a8d4;
+    }
     .modal {
       position: fixed;
       inset: 0;
@@ -125,16 +214,21 @@
     .modal.open { display: flex; }
     .modal-box {
       width: 100%;
-      max-width: 440px;
+      max-width: 480px;
       background: #141022;
       border: 1px solid rgba(255,255,255,0.12);
       border-radius: 16px;
       padding: 18px;
     }
     .modal-box video { width: 100%; max-height: 280px; border-radius: 10px; background: #000; }
+    @media (max-width: 720px) {
+      .stats-grid { grid-template-columns: repeat(2, 1fr); }
+      .filter-bar { grid-template-columns: 1fr; }
+    }
     @media (max-width: 640px) {
       .item-top { grid-template-columns: 1fr 1fr; }
-      .filter-bar { grid-template-columns: 1fr; }
+      .item-main { grid-template-columns: 56px 1fr; }
+      .thumb { width: 56px; height: 76px; }
     }
   </style>
 </head>
@@ -155,7 +249,13 @@
 
     <!-- Admin Key (Session Storage) -->
     <div class="card">
-      <label style="margin-top:0;">🔑 កូដសម្ងាត់ Admin (រក្សាទុកបណ្ដោះអាសន្នក្នុង Browser នេះ)</label>
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:5px;">
+        <label style="margin:0;">🔑 កូដសម្ងាត់ Admin (រក្សាទុកបណ្ដោះអាសន្នក្នុង Browser នេះ)</label>
+        <div style="display:flex;gap:6px;">
+          <button type="button" class="btn btn-ghost" style="padding:5px 10px;font-size:11px;" onclick="toggleKeyVisibility()">បង្ហាញ/លាក់</button>
+          <button type="button" class="btn btn-ghost" style="padding:5px 10px;font-size:11px;" onclick="clearKey()">សម្អាត</button>
+        </div>
+      </div>
       <input type="password" id="adminKey" placeholder="វាយកូដសម្ងាត់ Admin..." />
     </div>
 
@@ -163,8 +263,8 @@
     <div class="card">
       <h2>🖼 ប្ដូររូបភាព Profile / Logo</h2>
       <p>រូបភាពថ្មីនឹងជំនួស <code>logo.png</code> នៅលើ Header របស់ Mini App ភ្លាមៗ។</p>
-      <form id="logoForm" style="display:flex;gap:10px;align-items:center;">
-        <input type="file" id="logoFile" accept="image/*" required />
+      <form id="logoForm" style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;">
+        <input type="file" id="logoFile" accept="image/*" required style="flex:1;min-width:220px;" />
         <button type="submit" class="btn" style="white-space:nowrap;">ប្ដូរ Logo</button>
       </form>
     </div>
@@ -185,10 +285,13 @@
               <option value="ឥតគិតថ្លៃ">🎁 ឥតគិតថ្លៃ</option>
             </select>
           </div>
-          <div>
-            <label>Rating / ចំនួនភាគសរុប</label>
-            <div class="row">
+          <div class="row" style="gap:8px;margin-top:0;">
+            <div>
+              <label>Rating</label>
               <input type="number" step="0.1" id="rating" value="9.5" />
+            </div>
+            <div>
+              <label>ចំនួនភាគសរុប</label>
               <input type="number" id="totalEps" value="1" min="1" />
             </div>
           </div>
@@ -197,13 +300,18 @@
           <div>
             <label>រូបភាព Poster (មិនបង្ខំ)</label>
             <input type="file" id="poster" accept="image/*" />
+            <img id="posterPreview" class="poster-thumb preview-thumb" alt="Poster Preview" />
           </div>
           <div>
             <label>វីដេអូភាគទី 1 (.mp4)</label>
             <input type="file" id="video" accept="video/*" required />
+            <div id="videoMeta" class="file-meta"></div>
           </div>
         </div>
-        <button type="submit" id="uploadBtn" class="btn btn-full">Post ចូល AI_DRAMA</button>
+        <div style="display:flex;gap:8px;align-items:center;">
+          <button type="submit" id="uploadBtn" class="btn btn-full" style="flex:1;">Post ចូល AI_DRAMA</button>
+          <button type="button" id="cancelUploadBtn" class="btn btn-del" style="display:none;margin-top:14px;padding:11px 14px;" onclick="cancelUpload()">បោះបង់</button>
+        </div>
         <div class="progress-wrap" id="progressWrap"><div class="progress-bar" id="progressBar"></div></div>
         <div class="progress-text" id="progressText"></div>
       </form>
@@ -211,18 +319,59 @@
 
     <!-- 3. គ្រប់គ្រងវីដេអូ -->
     <div class="card">
-      <h2>📂 គ្រប់គ្រងរឿងដែលបាន Upload</h2>
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:10px;">
+        <h2 style="margin:0;">📂 គ្រប់គ្រងរឿងដែលបាន Upload</h2>
+        <button type="button" class="btn btn-ghost" style="padding:6px 12px;font-size:11px;" onclick="loadVideos()">↻ Refresh</button>
+      </div>
+
+      <div class="stats-grid">
+        <div class="stat-box" onclick="quickFilter('ALL', false)">
+          <div class="stat-num" id="statDramas">0</div>
+          <div class="stat-lbl">រឿងសរុប</div>
+        </div>
+        <div class="stat-box" onclick="quickFilter('ALL', false)">
+          <div class="stat-num" id="statEps">0</div>
+          <div class="stat-lbl">ភាគសរុប</div>
+        </div>
+        <div class="stat-box" onclick="quickFilter('ALL', false)">
+          <div class="stat-num" id="statPosters">0</div>
+          <div class="stat-lbl">មាន Poster</div>
+        </div>
+        <div class="stat-box" onclick="quickFilter('ALL', true)">
+          <div class="stat-num" id="statNoPoster">0</div>
+          <div class="stat-lbl">ខ្វះ Poster (ចុចមើល)</div>
+        </div>
+      </div>
+
       <div class="filter-bar">
-        <input type="text" id="searchInput" placeholder="🔍 ស្វែងរកចំណងជើង..." oninput="renderVideos()" />
-        <select id="filterCat" onchange="renderVideos()">
+        <input type="text" id="searchInput" placeholder="🔍 ស្វែងរកចំណងជើង..." oninput="currentPage = 1; renderVideos()" />
+        <select id="filterCat" onchange="currentPage = 1; renderVideos()">
           <option value="ALL">ទាំងអស់</option>
           <option value="និយាយខ្មែរ">និយាយខ្មែរ</option>
           <option value="រឿងភាគ">រឿងភាគ</option>
           <option value="រឿងដុំ">រឿងដុំ</option>
           <option value="ឥតគិតថ្លៃ">ឥតគិតថ្លៃ</option>
         </select>
+        <select id="sortBy" onchange="renderVideos()">
+          <option value="default">លំដាប់ដើម</option>
+          <option value="title">ឈ្មោះ (A-Z)</option>
+          <option value="rating">Rating ខ្ពស់</option>
+          <option value="eps">ភាគច្រើន</option>
+        </select>
+        <label style="display:flex;align-items:center;gap:6px;margin:0;white-space:nowrap;cursor:pointer;">
+          <input type="checkbox" id="onlyMissingPoster" style="width:auto;" onchange="currentPage = 1; renderVideos()" />
+          ខ្វះ Poster
+        </label>
       </div>
+
       <div id="videoList" class="video-list"></div>
+      <div class="pager" id="pager" style="display:none;">
+        <span id="pagerInfo"></span>
+        <div style="display:flex;gap:6px;">
+          <button type="button" class="btn btn-ghost" id="prevPageBtn" onclick="changePage(-1)">← មុន</button>
+          <button type="button" class="btn btn-ghost" id="nextPageBtn" onclick="changePage(1)">បន្ទាប់ →</button>
+        </div>
+      </div>
     </div>
   </div>
 
@@ -231,7 +380,7 @@
     <div class="modal-box">
       <h3 id="previewTitle" style="margin:0 0 10px 0;font-size:15px;"></h3>
       <video id="previewPlayer" controls playsinline></video>
-      <button class="btn btn-full" onclick="closePreview()">បិទ</button>
+      <button type="button" class="btn btn-full" onclick="closePreview()">បិទ</button>
     </div>
   </div>
 
@@ -256,17 +405,36 @@
         </div>
         <label>ជ្រើសរើសវីដេអូ (.mp4)</label>
         <input type="file" id="epVideo" accept="video/*" required />
+        <div class="progress-wrap" id="epProgressWrap"><div class="progress-bar" id="epProgressBar"></div></div>
+        <div class="progress-text" id="epProgressText"></div>
         <div class="row" style="margin-top:12px;">
           <button type="button" class="btn btn-del" onclick="closeEpModal()">បោះបង់</button>
-          <button type="submit" class="btn btn-save">Upload ភាគ</button>
+          <button type="submit" id="epSubmitBtn" class="btn btn-save">Upload ភាគ</button>
         </div>
       </form>
     </div>
   </div>
 
+  <!-- Modal: Manage Episodes -->
+  <div class="modal" id="manageEpsModal">
+    <div class="modal-box">
+      <h3 id="manageEpsTitle" style="margin:0 0 4px 0;font-size:15px;">🎞 បញ្ជីភាគ</h3>
+      <p style="margin-bottom:8px;">ចុចមើលភាគណាមួយ ឬបន្ថែមភាគថ្មី។</p>
+      <div id="epListBox" class="ep-list"></div>
+      <div class="row">
+        <button type="button" class="btn btn-ep" id="manageAddEpBtn">➕ បន្ថែមភាគថ្មី</button>
+        <button type="button" class="btn btn-ghost" onclick="closeManageEpsModal()">បិទ</button>
+      </div>
+    </div>
+  </div>
+
   <script>
     const CATS = ["និយាយខ្មែរ", "រឿងភាគ", "រឿងដុំ", "ឥតគិតថ្លៃ"];
+    const PAGE_SIZE = 10;
     let allDramas = [];
+    let currentPage = 1;
+    let activeUploadXhr = null;
+    let managingDramaId = null;
 
     const keyInput = document.getElementById("adminKey");
     keyInput.value = sessionStorage.getItem("aidrama_admin_key") || "";
@@ -276,6 +444,16 @@
       return keyInput.value.trim();
     }
 
+    function toggleKeyVisibility() {
+      keyInput.type = keyInput.type === "password" ? "text" : "password";
+    }
+
+    function clearKey() {
+      keyInput.value = "";
+      sessionStorage.removeItem("aidrama_admin_key");
+      notify("បានសម្អាតកូដសម្ងាត់ Admin");
+    }
+
     function escapeHtml(value) {
       return String(value ?? "")
         .replace(/&/g, "&amp;")
@@ -283,6 +461,13 @@
         .replace(/>/g, "&gt;")
         .replace(/"/g, "&quot;")
         .replace(/'/g, "&#39;");
+    }
+
+    function formatBytes(bytes) {
+      if (!bytes) return "";
+      const units = ["B", "KB", "MB", "GB"];
+      const i = Math.min(units.length - 1, Math.floor(Math.log(bytes) / Math.log(1024)));
+      return `${(bytes / Math.pow(1024, i)).toFixed(1)} ${units[i]}`;
     }
 
     function notify(msg) {
@@ -302,6 +487,25 @@
       }
     }
 
+    // Poster & Video file preview info
+    document.getElementById("poster").addEventListener("change", (e) => {
+      const file = e.target.files[0];
+      const img = document.getElementById("posterPreview");
+      if (!file) {
+        img.style.display = "none";
+        img.src = "";
+        return;
+      }
+      img.src = URL.createObjectURL(file);
+      img.style.display = "block";
+    });
+
+    document.getElementById("video").addEventListener("change", (e) => {
+      const file = e.target.files[0];
+      const meta = document.getElementById("videoMeta");
+      meta.textContent = file ? `ទំហំ៖ ${formatBytes(file.size)}` : "";
+    });
+
     // 1. ប្ដូរ Logo
     document.getElementById("logoForm").addEventListener("submit", async (e) => {
       e.preventDefault();
@@ -315,7 +519,8 @@
         const res = await fetch("/api/admin/logo", { method: "POST", body: fd });
         const data = await parseJsonSafe(res);
         if (res.ok && data.ok) {
-          document.getElementById("logoPreview").src = data.logoUrl;
+          const base = data.logoUrl || "/logo.png";
+          document.getElementById("logoPreview").src = `${base}${base.includes("?") ? "&" : "?"}t=${Date.now()}`;
           document.getElementById("logoFile").value = "";
           notify("✅ ប្ដូរ Profile / Logo ជោគជ័យ!");
         } else {
@@ -345,13 +550,16 @@
       const bar = document.getElementById("progressBar");
       const txt = document.getElementById("progressText");
       const btn = document.getElementById("uploadBtn");
+      const cancelBtn = document.getElementById("cancelUploadBtn");
 
       wrap.style.display = "block";
       txt.style.display = "block";
       bar.style.width = "0%";
       btn.disabled = true;
+      cancelBtn.style.display = "inline-block";
 
       const xhr = new XMLHttpRequest();
+      activeUploadXhr = xhr;
       xhr.open("POST", "/api/admin/upload");
       xhr.upload.onprogress = (ev) => {
         if (ev.lengthComputable) {
@@ -361,11 +569,15 @@
         }
       };
       xhr.onload = () => {
+        activeUploadXhr = null;
         btn.disabled = false;
+        cancelBtn.style.display = "none";
         try {
           const data = JSON.parse(xhr.responseText);
           if (xhr.status >= 200 && xhr.status < 300 && data.ok) {
             document.getElementById("uploadForm").reset();
+            document.getElementById("posterPreview").style.display = "none";
+            document.getElementById("videoMeta").textContent = "";
             txt.textContent = "✅ Upload ជោគជ័យ!";
             notify(`✅ Post "${data.drama.title}" ជោគជ័យ!`);
             loadVideos();
@@ -377,12 +589,25 @@
           notify(`❌ មានបញ្ហាពី Server (${xhr.status})`);
         }
       };
-      xhr.onerror = () => {
+      xhr.onabort = () => {
+        activeUploadXhr = null;
         btn.disabled = false;
+        cancelBtn.style.display = "none";
+        txt.textContent = "⚠️ បានបោះបង់ការ Upload";
+        notify("បានបោះបង់ការ Upload");
+      };
+      xhr.onerror = () => {
+        activeUploadXhr = null;
+        btn.disabled = false;
+        cancelBtn.style.display = "none";
         notify("❌ មិនអាចភ្ជាប់ទៅ Server បានទេ");
       };
       xhr.send(fd);
     });
+
+    function cancelUpload() {
+      if (activeUploadXhr) activeUploadXhr.abort();
+    }
 
     // 3. ទាញ និងបង្ហាញបញ្ជីរឿង
     async function loadVideos() {
@@ -393,6 +618,34 @@
       } catch {
         allDramas = [];
       }
+      updateStats();
+      renderVideos();
+    }
+
+    function updateStats() {
+      const totalDramas = allDramas.length;
+      const totalEps = allDramas.reduce((sum, d) => {
+        const count = Array.isArray(d.episodes) ? d.episodes.length : (d.videoUrl ? 1 : 0);
+        return sum + count;
+      }, 0);
+      const withPoster = allDramas.filter((d) => Boolean(d.posterUrl)).length;
+      const missingPoster = totalDramas - withPoster;
+
+      document.getElementById("statDramas").textContent = totalDramas;
+      document.getElementById("statEps").textContent = totalEps;
+      document.getElementById("statPosters").textContent = withPoster;
+      document.getElementById("statNoPoster").textContent = missingPoster;
+    }
+
+    function quickFilter(cat, missingOnly) {
+      document.getElementById("filterCat").value = cat;
+      document.getElementById("onlyMissingPoster").checked = missingOnly;
+      currentPage = 1;
+      renderVideos();
+    }
+
+    function changePage(delta) {
+      currentPage = Math.max(1, currentPage + delta);
       renderVideos();
     }
 
@@ -400,35 +653,58 @@
       const box = document.getElementById("videoList");
       const q = document.getElementById("searchInput").value.trim().toLowerCase();
       const cat = document.getElementById("filterCat").value;
+      const sortBy = document.getElementById("sortBy").value;
+      const missingOnly = document.getElementById("onlyMissingPoster").checked;
 
-      const filtered = allDramas.filter((d) => {
+      let filtered = allDramas.filter((d) => {
         const matchCat = cat === "ALL" || d.cat === cat;
         const matchQ = !q || String(d.title || "").toLowerCase().includes(q);
-        return matchCat && matchQ;
+        const matchPoster = !missingOnly || !d.posterUrl;
+        return matchCat && matchQ && matchPoster;
       });
 
+      if (sortBy === "title") {
+        filtered = [...filtered].sort((a, b) => String(a.title || "").localeCompare(String(b.title || "")));
+      } else if (sortBy === "rating") {
+        filtered = [...filtered].sort((a, b) => (Number(b.rating) || 0) - (Number(a.rating) || 0));
+      } else if (sortBy === "eps") {
+        const getCount = (d) => (Array.isArray(d.episodes) ? d.episodes.length : (d.videoUrl ? 1 : 0));
+        filtered = [...filtered].sort((a, b) => getCount(b) - getCount(a));
+      }
+
       if (!filtered.length) {
+        document.getElementById("pager").style.display = "none";
         box.innerHTML = `<p style="text-align:center;">មិនមានវីដេអូត្រូវនឹងការស្វែងរកទេ។</p>`;
         return;
       }
 
-      box.innerHTML = filtered.map((d) => {
+      const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
+      if (currentPage > totalPages) currentPage = totalPages;
+      const start = (currentPage - 1) * PAGE_SIZE;
+      const pageItems = filtered.slice(start, start + PAGE_SIZE);
+
+      box.innerHTML = pageItems.map((d) => {
         const epCount = Array.isArray(d.episodes) ? d.episodes.length : (d.videoUrl ? 1 : 0);
         const safeId = escapeHtml(d.id);
+        const posterSrc = d.posterUrl ? escapeHtml(d.posterUrl) : escapeHtml(document.getElementById("logoPreview").src);
         return `
           <div class="video-item" data-id="${safeId}">
-            <div class="item-top">
-              <input type="text" id="title-${safeId}" value="${escapeHtml(d.title)}" />
-              <select id="cat-${safeId}">
-                ${CATS.map((c) => `<option value="${escapeHtml(c)}" ${d.cat === c ? "selected" : ""}>${escapeHtml(c)}</option>`).join("")}
-              </select>
-              <input type="number" step="0.1" id="rating-${safeId}" value="${escapeHtml(d.rating)}" />
-              <input type="number" id="eps-${safeId}" value="${escapeHtml(d.totalEps)}" min="1" />
+            <div class="item-main">
+              <img class="thumb" src="${posterSrc}" alt="Poster" loading="lazy" />
+              <div class="item-top">
+                <input type="text" data-field="title" value="${escapeHtml(d.title)}" />
+                <select data-field="cat">
+                  ${CATS.map((c) => `<option value="${escapeHtml(c)}" ${d.cat === c ? "selected" : ""}>${escapeHtml(c)}</option>`).join("")}
+                </select>
+                <input type="number" step="0.1" data-field="rating" value="${escapeHtml(d.rating)}" />
+                <input type="number" data-field="totalEps" value="${escapeHtml(d.totalEps)}" min="1" />
+              </div>
             </div>
             <div class="item-actions">
-              <span class="ep-tag">🎞 មានវីដេអូ ${epCount} ភាគ ${d.posterUrl ? "• មាន Poster" : ""}</span>
+              <span class="ep-tag">🎞 មានវីដេអូ ${epCount} ភាគ ${d.posterUrl ? "• មាន Poster" : "• គ្មាន Poster"}</span>
               <div style="display:flex;gap:6px;flex-wrap:wrap;">
                 <button type="button" class="btn btn-play" data-action="preview" data-id="${safeId}">▶ មើល</button>
+                <button type="button" class="btn btn-ghost" data-action="manage-eps" data-id="${safeId}">🎞 ភាគ (${epCount})</button>
                 <button type="button" class="btn btn-ep" data-action="ep" data-id="${safeId}" data-next-ep="${epCount + 1}">➕ ភាគ</button>
                 <button type="button" class="btn btn-save" data-action="save" data-id="${safeId}">រក្សាទុក</button>
                 <button type="button" class="btn btn-del" data-action="delete" data-id="${safeId}">លុប</button>
@@ -437,6 +713,12 @@
           </div>
         `;
       }).join("");
+
+      const pager = document.getElementById("pager");
+      pager.style.display = "flex";
+      document.getElementById("pagerInfo").textContent = `ទំព័រ ${currentPage} / ${totalPages} • សរុប ${filtered.length} រឿង`;
+      document.getElementById("prevPageBtn").disabled = currentPage <= 1;
+      document.getElementById("nextPageBtn").disabled = currentPage >= totalPages;
     }
 
     document.getElementById("videoList").addEventListener("click", (e) => {
@@ -448,28 +730,33 @@
 
       const action = btn.dataset.action;
       if (action === "preview") {
-        openPreview(drama.title, drama.videoUrl || "");
+        const firstEpUrl = Array.isArray(drama.episodes) && drama.episodes[0]?.videoUrl ? drama.episodes[0].videoUrl : "";
+        openPreview(drama.title, drama.videoUrl || firstEpUrl);
+      } else if (action === "manage-eps") {
+        openManageEpsModal(drama);
       } else if (action === "ep") {
         openEpModal(drama.id, drama.title, Number(btn.dataset.nextEp) || 1);
       } else if (action === "save") {
-        saveDrama(drama.id);
+        saveDrama(drama.id, btn.closest(".video-item"));
       } else if (action === "delete") {
         deleteDrama(drama.id);
       }
     });
 
-    async function saveDrama(id) {
+    async function saveDrama(id, itemEl) {
       if (!getKey()) return notify("❌ សូមវាយកូដសម្ងាត់ Admin ជាមុនសិន!");
+      const root = itemEl || document.querySelector(`.video-item[data-id="${CSS.escape(String(id))}"]`);
+      if (!root) return;
       try {
         const res = await fetch(`/api/admin/dramas/${encodeURIComponent(id)}`, {
           method: "PUT",
           headers: { "Content-Type": "application/json", "x-admin-key": getKey() },
           body: JSON.stringify({
             adminKey: getKey(),
-            title: document.getElementById(`title-${id}`).value,
-            cat: document.getElementById(`cat-${id}`).value,
-            rating: document.getElementById(`rating-${id}`).value,
-            totalEps: document.getElementById(`eps-${id}`).value,
+            title: root.querySelector('[data-field="title"]').value,
+            cat: root.querySelector('[data-field="cat"]').value,
+            rating: root.querySelector('[data-field="rating"]').value,
+            totalEps: root.querySelector('[data-field="totalEps"]').value,
           }),
         });
         const data = await parseJsonSafe(res);
@@ -519,18 +806,60 @@
       document.getElementById("previewModal").classList.remove("open");
     }
 
+    // Manage Episodes Modal
+    function openManageEpsModal(drama) {
+      managingDramaId = drama.id;
+      document.getElementById("manageEpsTitle").textContent = `🎞 បញ្ជីភាគ៖ ${drama.title}`;
+      const listBox = document.getElementById("epListBox");
+      const eps = Array.isArray(drama.episodes) ? drama.episodes : [];
+
+      if (!eps.length) {
+        listBox.innerHTML = drama.videoUrl
+          ? `<div class="ep-row"><span>ភាគទី 1 (Main)</span><button type="button" class="btn btn-play" onclick="openPreview('${escapeHtml(drama.title)} - Ep 1', '${escapeHtml(drama.videoUrl)}')">▶ មើល</button></div>`
+          : `<p style="text-align:center;">មិនទាន់មានភាគទេ។</p>`;
+      } else {
+        listBox.innerHTML = eps.map((ep, idx) => {
+          const epNum = ep.ep ?? idx + 1;
+          const url = ep.videoUrl || drama.videoUrl || "";
+          return `
+            <div class="ep-row">
+              <div>
+                <strong>ភាគ ${escapeHtml(epNum)}</strong>
+                <span class="badge ${ep.isVip ? "badge-vip" : ""}" style="margin-left:6px;">${ep.isVip ? "VIP" : "FREE"}</span>
+              </div>
+              <button type="button" class="btn btn-play" style="padding:6px 10px;" onclick="openPreview('${escapeHtml(drama.title)} - Ep ${escapeHtml(epNum)}', '${escapeHtml(url)}')">▶ មើល</button>
+            </div>
+          `;
+        }).join("");
+      }
+
+      document.getElementById("manageAddEpBtn").onclick = () => {
+        const nextEp = eps.length + 1;
+        closeManageEpsModal();
+        openEpModal(drama.id, drama.title, nextEp);
+      };
+      document.getElementById("manageEpsModal").classList.add("open");
+    }
+    function closeManageEpsModal() {
+      managingDramaId = null;
+      document.getElementById("manageEpsModal").classList.remove("open");
+    }
+
     // Add Episode Modal
     function openEpModal(id, title, nextEp) {
       document.getElementById("epDramaId").value = id;
       document.getElementById("epModalTitle").textContent = `➕ បន្ថែមភាគថ្មី៖ ${title}`;
       document.getElementById("epNum").value = nextEp;
+      document.getElementById("epProgressWrap").style.display = "none";
+      document.getElementById("epProgressText").style.display = "none";
+      document.getElementById("epProgressBar").style.width = "0%";
       document.getElementById("epModal").classList.add("open");
     }
     function closeEpModal() {
       document.getElementById("epModal").classList.remove("open");
     }
 
-    document.getElementById("epForm").addEventListener("submit", async (e) => {
+    document.getElementById("epForm").addEventListener("submit", (e) => {
       e.preventDefault();
       if (!getKey()) return notify("❌ សូមវាយកូដសម្ងាត់ Admin ជាមុនសិន!");
       const id = document.getElementById("epDramaId").value;
@@ -540,20 +869,55 @@
       fd.append("isVip", document.getElementById("epVip").value);
       fd.append("video", document.getElementById("epVideo").files[0]);
 
-      notify("កំពុង Upload ភាគថ្មី...");
-      try {
-        const res = await fetch(`/api/admin/dramas/${encodeURIComponent(id)}/episodes`, { method: "POST", body: fd });
-        const data = await parseJsonSafe(res);
-        if (res.ok && data.ok) {
-          notify("✅ បន្ថែមភាគថ្មីជោគជ័យ!");
-          document.getElementById("epForm").reset();
-          closeEpModal();
-          loadVideos();
-        } else {
-          notify("❌ " + (data.message || "Upload ភាគបរាជ័យ"));
+      const wrap = document.getElementById("epProgressWrap");
+      const bar = document.getElementById("epProgressBar");
+      const txt = document.getElementById("epProgressText");
+      const btn = document.getElementById("epSubmitBtn");
+
+      wrap.style.display = "block";
+      txt.style.display = "block";
+      bar.style.width = "0%";
+      txt.textContent = "កំពុង Upload ភាគថ្មី...";
+      btn.disabled = true;
+
+      const xhr = new XMLHttpRequest();
+      xhr.open("POST", `/api/admin/dramas/${encodeURIComponent(id)}/episodes`);
+      xhr.upload.onprogress = (ev) => {
+        if (ev.lengthComputable) {
+          const pct = Math.round((ev.loaded / ev.total) * 100);
+          bar.style.width = pct + "%";
+          txt.textContent = `កំពុង Upload ភាគថ្មី... ${pct}%`;
         }
-      } catch {
+      };
+      xhr.onload = () => {
+        btn.disabled = false;
+        try {
+          const data = JSON.parse(xhr.responseText);
+          if (xhr.status >= 200 && xhr.status < 300 && data.ok) {
+            notify("✅ បន្ថែមភាគថ្មីជោគជ័យ!");
+            document.getElementById("epForm").reset();
+            closeEpModal();
+            loadVideos();
+          } else {
+            txt.textContent = "❌ " + (data.message || "Upload ភាគបរាជ័យ");
+            notify("❌ " + (data.message || "Upload ភាគបរាជ័យ"));
+          }
+        } catch {
+          notify(`❌ មានបញ្ហាពី Server (${xhr.status})`);
+        }
+      };
+      xhr.onerror = () => {
+        btn.disabled = false;
         notify("❌ មិនអាចភ្ជាប់ទៅ Server បានទេ");
+      };
+      xhr.send(fd);
+    });
+
+    document.addEventListener("keydown", (e) => {
+      if (e.key === "Escape") {
+        closePreview();
+        closeEpModal();
+        closeManageEpsModal();
       }
     });
 
