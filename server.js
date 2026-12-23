@@ -1292,4 +1292,3 @@ app.listen(PORT, async () => {
   await syncMenuButton();
   pollTelegramUpdates();
 });
-```[cite: 6]
