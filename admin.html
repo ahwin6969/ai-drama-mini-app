@@ -159,7 +159,8 @@
       border-radius: 8px;
       border: 1px solid rgba(255,255,255,0.14);
     }
-    .file-meta { font-size: 11px; color: #988fb5; margin-top: 4px; }
+    .file-meta { font-size: 11px; color: #988fb5; margin-top: 4px; line-height: 1.4; }
+    .file-warn { color: #fbbf24; }
     .pager {
       display: flex;
       align-items: center;
@@ -241,7 +242,7 @@
         <img id="logoPreview" src="/logo.png" alt="Logo" />
         <div>
           <h2 style="margin:0;">AI_DRAMA Admin</h2>
-          <span style="font-size:11px;color:#988fb5;">គ្រប់គ្រងរឿង • Multi-Episode • Poster • Progress Bar</span>
+          <span style="font-size:11px;color:#988fb5;">គ្រប់គ្រងរឿង • Multi-Episode • Poster • 5GB+ Upload</span>
         </div>
       </div>
       <a href="/" style="color:#ec4899;font-size:12px;text-decoration:none;">← ទៅទំព័រដើម</a>
@@ -272,6 +273,7 @@
     <!-- 2. Upload រឿងថ្មី + Poster + Progress Bar -->
     <div class="card">
       <h2>🎬 Post រឿងថ្មី</h2>
+      <p>គាំទ្រវីដេអូធំៗចាប់ពី 5GB ឡើងទៅ (កំណត់អតិបរមា 10GB នៅ Client; សូមប្រាកដថា Server ក៏បានដំឡើង limit ដូចគ្នា)។</p>
       <form id="uploadForm">
         <label>ចំណងជើងរឿង</label>
         <input type="text" id="title" placeholder="ឧទាហរណ៍៖ មេផ្ទះត្រូវគេវ៉ៃបូក (និយាយខ្មែរ)" required />
@@ -303,8 +305,8 @@
             <img id="posterPreview" class="poster-thumb preview-thumb" alt="Poster Preview" />
           </div>
           <div>
-            <label>វីដេអូភាគទី 1 (.mp4)</label>
-            <input type="file" id="video" accept="video/*" required />
+            <label>វីដេអូភាគទី 1 (.mp4, .mov, .webm, .mkv)</label>
+            <input type="file" id="video" accept="video/*,.mkv" required />
             <div id="videoMeta" class="file-meta"></div>
           </div>
         </div>
@@ -403,8 +405,9 @@
             </select>
           </div>
         </div>
-        <label>ជ្រើសរើសវីដេអូ (.mp4)</label>
-        <input type="file" id="epVideo" accept="video/*" required />
+        <label>ជ្រើសរើសវីដេអូ (.mp4, .mov, .webm, .mkv)</label>
+        <input type="file" id="epVideo" accept="video/*,.mkv" required />
+        <div id="epVideoMeta" class="file-meta"></div>
         <div class="progress-wrap" id="epProgressWrap"><div class="progress-bar" id="epProgressBar"></div></div>
         <div class="progress-text" id="epProgressText"></div>
         <div class="row" style="margin-top:12px;">
@@ -431,9 +434,13 @@
   <script>
     const CATS = ["និយាយខ្មែរ", "រឿងភាគ", "រឿងដុំ", "ឥតគិតថ្លៃ"];
     const PAGE_SIZE = 10;
+    const MAX_VIDEO_BYTES = 10 * 1024 * 1024 * 1024; // 10GB (គាំទ្រ 5GB+)
+    const LARGE_FILE_WARN_BYTES = 5 * 1024 * 1024 * 1024; // 5GB
+
     let allDramas = [];
     let currentPage = 1;
     let activeUploadXhr = null;
+    let activeEpXhr = null;
     let managingDramaId = null;
 
     const keyInput = document.getElementById("adminKey");
@@ -465,9 +472,20 @@
 
     function formatBytes(bytes) {
       if (!bytes) return "";
-      const units = ["B", "KB", "MB", "GB"];
+      const units = ["B", "KB", "MB", "GB", "TB"];
       const i = Math.min(units.length - 1, Math.floor(Math.log(bytes) / Math.log(1024)));
-      return `${(bytes / Math.pow(1024, i)).toFixed(1)} ${units[i]}`;
+      return `${(bytes / Math.pow(1024, i)).toFixed(2)} ${units[i]}`;
+    }
+
+    function formatEta(seconds) {
+      if (!Number.isFinite(seconds) || seconds < 0) return "";
+      const s = Math.round(seconds);
+      const h = Math.floor(s / 3600);
+      const m = Math.floor((s % 3600) / 60);
+      const sec = s % 60;
+      if (h > 0) return `${h}h ${m}m`;
+      if (m > 0) return `${m}m ${sec}s`;
+      return `${sec}s`;
     }
 
     function notify(msg) {
@@ -475,7 +493,7 @@
       t.textContent = msg;
       t.style.display = "block";
       clearTimeout(window._t);
-      window._t = setTimeout(() => (t.style.display = "none"), 3000);
+      window._t = setTimeout(() => (t.style.display = "none"), 3200);
     }
 
     async function parseJsonSafe(res) {
@@ -485,6 +503,26 @@
       } catch {
         return { ok: false, message: `Server error (${res.status})` };
       }
+    }
+
+    function validateVideoFile(file, metaEl) {
+      if (!file) {
+        if (metaEl) metaEl.textContent = "";
+        return false;
+      }
+      if (file.size > MAX_VIDEO_BYTES) {
+        if (metaEl) {
+          metaEl.innerHTML = `<span class="file-warn">❌ ទំហំ ${formatBytes(file.size)} លើសកំណត់ ${formatBytes(MAX_VIDEO_BYTES)}</span>`;
+        }
+        return false;
+      }
+      const warnNote = file.size >= LARGE_FILE_WARN_BYTES
+        ? ` <span class="file-warn">• File ធំ (5GB+) អាចប្រើពេលយូរ និងត្រូវការ Disk/Storage គ្រប់គ្រាន់លើ Server</span>`
+        : "";
+      if (metaEl) {
+        metaEl.innerHTML = `ទំហំ៖ <strong>${formatBytes(file.size)}</strong>${warnNote}`;
+      }
+      return true;
     }
 
     // Poster & Video file preview info
@@ -502,8 +540,12 @@
 
     document.getElementById("video").addEventListener("change", (e) => {
       const file = e.target.files[0];
-      const meta = document.getElementById("videoMeta");
-      meta.textContent = file ? `ទំហំ៖ ${formatBytes(file.size)}` : "";
+      validateVideoFile(file, document.getElementById("videoMeta"));
+    });
+
+    document.getElementById("epVideo").addEventListener("change", (e) => {
+      const file = e.target.files[0];
+      validateVideoFile(file, document.getElementById("epVideoMeta"));
     });
 
     // 1. ប្ដូរ Logo
@@ -531,10 +573,60 @@
       }
     });
 
-    // 2. Upload រឿងថ្មីជាមួយ Progress Bar (XMLHttpRequest)
-    document.getElementById("uploadForm").addEventListener("submit", (e) => {
+    // Helper: Upload via XHR with speed & ETA (no timeout for 5GB+ files)
+    function xhrUploadFormData(url, formData, { bar, txt, labelPrefix, onStart, onDone }) {
+      return new Promise((resolve, reject) => {
+        const xhr = new XMLHttpRequest();
+        xhr.open("POST", url);
+        xhr.timeout = 0; // កុំឲ្យ timeout ពេល upload វីដេអូ 5GB+
+        xhr.setRequestHeader("x-admin-key", getKey());
+
+        const startedAt = Date.now();
+        xhr.upload.onprogress = (ev) => {
+          if (ev.lengthComputable && ev.total > 0) {
+            const pct = Math.round((ev.loaded / ev.total) * 100);
+            const elapsedSec = Math.max(0.5, (Date.now() - startedAt) / 1000);
+            const speed = ev.loaded / elapsedSec;
+            const eta = (ev.total - ev.loaded) / Math.max(1, speed);
+            bar.style.width = pct + "%";
+            txt.textContent = `${labelPrefix} ${pct}% • ${formatBytes(speed)}/s • សល់ ~${formatEta(eta)}`;
+          }
+        };
+
+        xhr.onload = () => {
+          try {
+            const data = JSON.parse(xhr.responseText);
+            if (xhr.status >= 200 && xhr.status < 300 && data.ok) {
+              resolve(data);
+            } else {
+              reject(new Error(data.message || `Upload បរាជ័យ (${xhr.status})`));
+            }
+          } catch {
+            reject(new Error(`មានបញ្ហាពី Server (${xhr.status})`));
+          }
+        };
+
+        xhr.onabort = () => reject(new Error("__ABORTED__"));
+        xhr.onerror = () => reject(new Error("មិនអាចភ្ជាប់ទៅ Server បានទេ"));
+        xhr.ontimeout = () => reject(new Error("Upload លើសពេលកំណត់ (Timeout)"));
+
+        if (onStart) onStart(xhr);
+        xhr.send(formData);
+      }).finally(() => {
+        if (onDone) onDone();
+      });
+    }
+
+    // 2. Upload រឿងថ្មីជាមួយ Progress Bar (5GB+)
+    document.getElementById("uploadForm").addEventListener("submit", async (e) => {
       e.preventDefault();
       if (!getKey()) return notify("❌ សូមវាយកូដសម្ងាត់ Admin ជាមុនសិន!");
+
+      const videoFile = document.getElementById("video").files[0];
+      if (!videoFile) return notify("❌ សូមជ្រើសរើសវីដេអូ!");
+      if (videoFile.size > MAX_VIDEO_BYTES) {
+        return notify(`❌ File ធំពេក (អតិបរមា ${formatBytes(MAX_VIDEO_BYTES)})`);
+      }
 
       const fd = new FormData();
       fd.append("adminKey", getKey());
@@ -544,7 +636,7 @@
       fd.append("totalEps", document.getElementById("totalEps").value);
       const poster = document.getElementById("poster").files[0];
       if (poster) fd.append("poster", poster);
-      fd.append("video", document.getElementById("video").files[0]);
+      fd.append("video", videoFile);
 
       const wrap = document.getElementById("progressWrap");
       const bar = document.getElementById("progressBar");
@@ -555,54 +647,38 @@
       wrap.style.display = "block";
       txt.style.display = "block";
       bar.style.width = "0%";
+      txt.textContent = "កំពុងចាប់ផ្ដើម Upload...";
       btn.disabled = true;
       cancelBtn.style.display = "inline-block";
 
-      const xhr = new XMLHttpRequest();
-      activeUploadXhr = xhr;
-      xhr.open("POST", "/api/admin/upload");
-      xhr.upload.onprogress = (ev) => {
-        if (ev.lengthComputable) {
-          const pct = Math.round((ev.loaded / ev.total) * 100);
-          bar.style.width = pct + "%";
-          txt.textContent = `កំពុង Upload... ${pct}%`;
+      try {
+        const data = await xhrUploadFormData("/api/admin/upload", fd, {
+          bar,
+          txt,
+          labelPrefix: "កំពុង Upload...",
+          onStart: (xhr) => { activeUploadXhr = xhr; },
+          onDone: () => {
+            activeUploadXhr = null;
+            btn.disabled = false;
+            cancelBtn.style.display = "none";
+          },
+        });
+        document.getElementById("uploadForm").reset();
+        document.getElementById("posterPreview").style.display = "none";
+        document.getElementById("videoMeta").textContent = "";
+        bar.style.width = "100%";
+        txt.textContent = "✅ Upload ជោគជ័យ!";
+        notify(`✅ Post "${data.drama.title}" ជោគជ័យ!`);
+        loadVideos();
+      } catch (err) {
+        if (err.message === "__ABORTED__") {
+          txt.textContent = "⚠️ បានបោះបង់ការ Upload";
+          notify("បានបោះបង់ការ Upload");
+        } else {
+          txt.textContent = "❌ " + err.message;
+          notify("❌ " + err.message);
         }
-      };
-      xhr.onload = () => {
-        activeUploadXhr = null;
-        btn.disabled = false;
-        cancelBtn.style.display = "none";
-        try {
-          const data = JSON.parse(xhr.responseText);
-          if (xhr.status >= 200 && xhr.status < 300 && data.ok) {
-            document.getElementById("uploadForm").reset();
-            document.getElementById("posterPreview").style.display = "none";
-            document.getElementById("videoMeta").textContent = "";
-            txt.textContent = "✅ Upload ជោគជ័យ!";
-            notify(`✅ Post "${data.drama.title}" ជោគជ័យ!`);
-            loadVideos();
-          } else {
-            txt.textContent = "❌ " + (data.message || "Upload បរាជ័យ");
-            notify("❌ " + (data.message || "Upload បរាជ័យ"));
-          }
-        } catch {
-          notify(`❌ មានបញ្ហាពី Server (${xhr.status})`);
-        }
-      };
-      xhr.onabort = () => {
-        activeUploadXhr = null;
-        btn.disabled = false;
-        cancelBtn.style.display = "none";
-        txt.textContent = "⚠️ បានបោះបង់ការ Upload";
-        notify("បានបោះបង់ការ Upload");
-      };
-      xhr.onerror = () => {
-        activeUploadXhr = null;
-        btn.disabled = false;
-        cancelBtn.style.display = "none";
-        notify("❌ មិនអាចភ្ជាប់ទៅ Server បានទេ");
-      };
-      xhr.send(fd);
+      }
     });
 
     function cancelUpload() {
@@ -850,24 +926,32 @@
       document.getElementById("epDramaId").value = id;
       document.getElementById("epModalTitle").textContent = `➕ បន្ថែមភាគថ្មី៖ ${title}`;
       document.getElementById("epNum").value = nextEp;
+      document.getElementById("epVideoMeta").textContent = "";
       document.getElementById("epProgressWrap").style.display = "none";
       document.getElementById("epProgressText").style.display = "none";
       document.getElementById("epProgressBar").style.width = "0%";
       document.getElementById("epModal").classList.add("open");
     }
     function closeEpModal() {
+      if (activeEpXhr) activeEpXhr.abort();
       document.getElementById("epModal").classList.remove("open");
     }
 
-    document.getElementById("epForm").addEventListener("submit", (e) => {
+    document.getElementById("epForm").addEventListener("submit", async (e) => {
       e.preventDefault();
       if (!getKey()) return notify("❌ សូមវាយកូដសម្ងាត់ Admin ជាមុនសិន!");
       const id = document.getElementById("epDramaId").value;
+      const videoFile = document.getElementById("epVideo").files[0];
+      if (!videoFile) return notify("❌ សូមជ្រើសរើសវីដេអូ!");
+      if (videoFile.size > MAX_VIDEO_BYTES) {
+        return notify(`❌ File ធំពេក (អតិបរមា ${formatBytes(MAX_VIDEO_BYTES)})`);
+      }
+
       const fd = new FormData();
       fd.append("adminKey", getKey());
       fd.append("ep", document.getElementById("epNum").value);
       fd.append("isVip", document.getElementById("epVip").value);
-      fd.append("video", document.getElementById("epVideo").files[0]);
+      fd.append("video", videoFile);
 
       const wrap = document.getElementById("epProgressWrap");
       const bar = document.getElementById("epProgressBar");
@@ -880,37 +964,30 @@
       txt.textContent = "កំពុង Upload ភាគថ្មី...";
       btn.disabled = true;
 
-      const xhr = new XMLHttpRequest();
-      xhr.open("POST", `/api/admin/dramas/${encodeURIComponent(id)}/episodes`);
-      xhr.upload.onprogress = (ev) => {
-        if (ev.lengthComputable) {
-          const pct = Math.round((ev.loaded / ev.total) * 100);
-          bar.style.width = pct + "%";
-          txt.textContent = `កំពុង Upload ភាគថ្មី... ${pct}%`;
+      try {
+        await xhrUploadFormData(`/api/admin/dramas/${encodeURIComponent(id)}/episodes`, fd, {
+          bar,
+          txt,
+          labelPrefix: "កំពុង Upload ភាគថ្មី...",
+          onStart: (xhr) => { activeEpXhr = xhr; },
+          onDone: () => {
+            activeEpXhr = null;
+            btn.disabled = false;
+          },
+        });
+        notify("✅ បន្ថែមភាគថ្មីជោគជ័យ!");
+        document.getElementById("epForm").reset();
+        document.getElementById("epVideoMeta").textContent = "";
+        closeEpModal();
+        loadVideos();
+      } catch (err) {
+        if (err.message === "__ABORTED__") {
+          notify("បានបោះបង់ការ Upload ភាគ");
+        } else {
+          txt.textContent = "❌ " + err.message;
+          notify("❌ " + err.message);
         }
-      };
-      xhr.onload = () => {
-        btn.disabled = false;
-        try {
-          const data = JSON.parse(xhr.responseText);
-          if (xhr.status >= 200 && xhr.status < 300 && data.ok) {
-            notify("✅ បន្ថែមភាគថ្មីជោគជ័យ!");
-            document.getElementById("epForm").reset();
-            closeEpModal();
-            loadVideos();
-          } else {
-            txt.textContent = "❌ " + (data.message || "Upload ភាគបរាជ័យ");
-            notify("❌ " + (data.message || "Upload ភាគបរាជ័យ"));
-          }
-        } catch {
-          notify(`❌ មានបញ្ហាពី Server (${xhr.status})`);
-        }
-      };
-      xhr.onerror = () => {
-        btn.disabled = false;
-        notify("❌ មិនអាចភ្ជាប់ទៅ Server បានទេ");
-      };
-      xhr.send(fd);
+      }
     });
 
     document.addEventListener("keydown", (e) => {
