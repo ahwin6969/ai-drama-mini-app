@@ -76,6 +76,7 @@ if (!fs.existsSync(LOGO_FILE) && fs.existsSync(DEFAULT_LOGO_FILE)) {
 
 const ALLOWED_VIDEO_EXT = [".mp4", ".mov", ".webm", ".mkv"];
 const ALLOWED_IMG_EXT = [".png", ".jpg", ".jpeg", ".webp"];
+const MAX_VIDEO_BYTES = 10 * 1024 * 1024 * 1024; // 10GB (គាំទ្រ 5GB+)
 
 // Multer storage សម្រាប់វីដេអូ និង Poster
 const mediaStorage = multer.diskStorage({
@@ -92,7 +93,7 @@ const mediaStorage = multer.diskStorage({
 
 const uploadMedia = multer({
   storage: mediaStorage,
-  limits: { fileSize: 1500 * 1024 * 1024 },
+  limits: { fileSize: MAX_VIDEO_BYTES },
   fileFilter: (_, file, cb) => {
     const ext = path.extname(file.originalname).toLowerCase();
     if (file.fieldname === "poster") {
@@ -163,7 +164,7 @@ app.get("/khqr-payment.png", (_, res) => {
 });
 
 app.use(express.static(__dirname, { index: false }));
-app.use("/uploads", express.static(UPLOADS_DIR));
+app.use("/uploads", express.static(UPLOADS_DIR, { acceptRanges: true }));
 
 // --- Safe Atomic File Helpers ---
 const fileQueues = new Map();
@@ -478,6 +479,7 @@ app.get("/health", (_, res) =>
     ok: true,
     status: "running",
     dataDir: BASE_DATA_DIR,
+    maxVideoBytes: MAX_VIDEO_BYTES,
     botConfigured: BOT_TOKEN.includes(":"),
     paywayConfigured: Boolean(PAYWAY_MERCHANT_ID && PAYWAY_API_KEY),
     bakongConfigured: Boolean(BAKONG_TOKEN && BAKONG_ACCOUNT_ID),
@@ -1186,7 +1188,7 @@ app.use((err, req, res, next) => {
     if (err.code === "LIMIT_FILE_SIZE") {
       return res.status(413).json({
         ok: false,
-        message: "File មានទំហំធំពេក! កម្រិតអតិបរមាគឺ 1500MB។",
+        message: "File មានទំហំធំពេក! កម្រិតអតិបរមាគឺ 10GB។",
       });
     }
     return res.status(400).json({ ok: false, message: err.message || "មានបញ្ហាក្នុងការដំណើរការ" });
@@ -1284,7 +1286,7 @@ async function pollTelegramUpdates() {
   setTimeout(pollTelegramUpdates, 2000);
 }
 
-app.listen(PORT, async () => {
+const server = app.listen(PORT, async () => {
   console.log(`Server: http://localhost:${PORT}`);
   console.log(`Admin Panel: http://localhost:${PORT}/admin.html`);
   console.log(`Data Dir: ${BASE_DATA_DIR}`);
@@ -1292,3 +1294,8 @@ app.listen(PORT, async () => {
   await syncMenuButton();
   pollTelegramUpdates();
 });
+
+// ជួយកុំឲ្យដាច់ request ពេល upload វីដេអូ 5GB+ (បើ reverse proxy មិនកាត់មុន)
+server.requestTimeout = 0;
+server.headersTimeout = 0;
+server.keepAliveTimeout = 120000;
